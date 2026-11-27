@@ -55,6 +55,12 @@
   .seg.done{background:linear-gradient(180deg,#43c982,#268a56); border-color:#5ce08a; color:#eafff1;}
   .seg.now{background:linear-gradient(180deg,#ffe07a,#e2ab2c); border-color:#fff0b8; color:#3a2a00; box-shadow:0 0 16px #ffd16666;}
   .info-row{display:flex; align-items:center; justify-content:center; gap:16px; white-space:nowrap;}
+  .mini-reset{
+    font-family:inherit; font-size:13px; font-weight:800; color:#9fb4ff;
+    padding:4px 11px; border-radius:9px; background:#1b2242; border:1px solid #46528a; cursor:pointer;
+  }
+  .mini-reset:active{ background:#2a3360; }
+  .mini-reset.off{ opacity:.35; }
   .round-label{font-size:16px; font-weight:800; color:#9fb4ff;}
   .left-nums{font-size:16px; font-weight:800; color:#8fd8ad;}
   .left-nums b{font-size:20px; color:#ffd166;}
@@ -218,18 +224,56 @@
     #boards{ grid-template-columns:repeat(2,1fr); }
     .rank-row, .rank-head{ grid-template-columns:32px 1fr 70px 50px 46px 110px 118px; font-size:14px; }
   }
+
+  /* ---------- 玩法演示 ---------- */
+  #demo{
+    position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+    background:rgba(6,8,18,.94);
+  }
+  #demo.show{display:flex;}
+  .demo-box{
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+    padding:16px 28px 18px; border-radius:24px;
+    background:linear-gradient(180deg,#1c2549,#141a30); border:1px solid #3f4d80;
+    box-shadow:0 26px 70px #000c;
+  }
+  .demo-title{font-size:25px; font-weight:800; letter-spacing:4px; color:#dfe8ff;}
+  #demoSvg{
+    width:min(52vh,470px); height:min(52vh,470px); display:block; border-radius:16px;
+    background:#0f1428; box-shadow:0 10px 34px #0008, inset 0 0 0 1px #2a3358;
+  }
+  .demo-tip{
+    font-size:23px; font-weight:700; color:#ffd166; letter-spacing:1px;
+    height:32px; line-height:32px; white-space:nowrap;
+  }
+  .demo-foot{display:flex; align-items:center; gap:14px;}
+  .demo-foot button{font-size:19px; padding:12px 24px;}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <button id="btnFull" class="ghost">全屏</button>
+    <button id="btnDemo" class="ghost">演示</button>
     <button id="btnNext" class="ghost">换一组</button>
     <button id="btnRank" class="ghost">排行榜</button>
     <div class="title"><h1>一笔画 <small>6 关 · 每条线只走一次，把整张图走通<span id="classTag"></span></small></h1></div>
     <div class="ctrl"><span id="status">先选姓名，再点格子上的「点击准备」</span></div>
   </header>
   <main id="boards"></main>
+</div>
+
+
+<div id="demo">
+  <div class="demo-box">
+    <div class="demo-title">玩法演示</div>
+    <svg id="demoSvg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="demo-tip" id="demoTip">按住一个点，一路拖过去</div>
+    <div class="demo-foot">
+      <button id="demoReplay" class="ghost">重播</button>
+      <button id="demoClose" class="primary">知道了，开始玩</button>
+    </div>
+  </div>
 </div>
 
 <div id="boardLayer">
@@ -255,12 +299,12 @@
 // ======================= 关卡配置 =======================
 // 前 4 关随机生成（保证有解：连通 + 奇点 0 或 2 个），后 2 关是固定的难图（同一 seed，每次一样）
 const LEVELS = [
+  { mode:'rand',  n:4,  extra:1, cols:2, rows:2, tip:'四个点围成一圈 · 从任意一点开始绕一圈' },
+  { mode:'rand',  n:5,  extra:1, cols:3, rows:2, tip:'五个点还是一圈 · 慢慢绕过去' },
   { mode:'rand',  n:6,  extra:2, cols:3, rows:3, tip:'先从只连 1 条线的点出发' },
-  { mode:'rand',  n:7,  extra:3, cols:3, rows:3, tip:'每条线只走一次 · 别走回头线' },
-  { mode:'rand',  n:8,  extra:5, cols:4, rows:3, tip:'先看清哪里能回头' },
-  { mode:'rand',  n:9,  extra:7, cols:4, rows:4, tip:'越走越绕 · 想好起点' },
-  { mode:'fixed', seed:20261127, n:10, extra:7, cols:5, rows:4, tip:'固定难图 · 大网' },
-  { mode:'fixed', seed:20261128, n:12, extra:9, cols:5, rows:4, tip:'固定难图 · 密网' }
+  { mode:'rand',  n:8,  extra:3, cols:3, rows:3, tip:'每条线只走一次 · 别走回头线' },
+  { mode:'fixed', seed:20261127, n:9,  extra:4, cols:4, rows:3, tip:'固定难图 · 大网' },
+  { mode:'fixed', seed:20261128, n:11, extra:7, cols:5, rows:4, tip:'固定难图 · 密网' }
 ];
 const ROUNDS = LEVELS;              // 榜单等旧逻辑沿用这个名字
 const PLAYER_NAMES = ['玩家 1', '玩家 2', '玩家 3', '玩家 4'];
@@ -498,9 +542,10 @@ function makePlayer(i) {
         <div class="info-row">
           <div class="round-label">第 1/${LEVELS.length} 关</div>
           <div class="left-nums">剩 <b>5</b> 边</div>
+          <button class="mini-reset off">重置起点</button>
         </div>
         <div class="time">00:00.0</div>
-        <div class="stage-tip">点相邻的点连线 · 每条线只走一次</div>
+        <div class="stage-tip">按住一个点，一路拖过去就行</div>
         <div class="badge"></div>
         <div class="namerow"><button class="pname name-slot">＋ 选姓名</button></div>
         <div class="count"></div>
@@ -531,6 +576,7 @@ function makePlayer(i) {
     timeEl: panel.querySelector('.time'),
     roundEl: panel.querySelector('.round-label'),
     leftEl: panel.querySelector('.left-nums'),
+    resetBtn: panel.querySelector('.mini-reset'),
     tipEl: panel.querySelector('.stage-tip'),
     badge: panel.querySelector('.badge'),
     nameSlot: panel.querySelector('.name-slot'),
@@ -542,7 +588,7 @@ function makePlayer(i) {
     side: 300,
     round: 0,
     pts: [], edges: [], used: new Set(), touched: new Set(), pos: -1,
-    lineEls: [], nodeEls: [],
+    lineEls: [], nodeEls: [], drawing: false,
     locked: false,
     dead: 0,
     laps: [],
@@ -563,12 +609,24 @@ function makePlayer(i) {
   p.namePop.querySelector('.pg-prev').addEventListener('click', () => turnNamePage(p, -1));
   p.namePop.querySelector('.pg-next').addEventListener('click', () => turnNamePage(p, 1));
   p.readyBtn.addEventListener('click', () => setReady(p));
+
+  // 画线交互：按住某个点拖过去（或点一下相邻的点），沿途自动连边
   p.svg.addEventListener('pointerdown', e => {
-    const t = e.target;
-    if (!t || !t.dataset || t.dataset.i == null) return;
+    if (app.phase !== 'play' || p.finished || p.locked) return;
     e.preventDefault();
-    tapNode(p, Number(t.dataset.i));
+    p.drawing = true;
+    try { p.svg.setPointerCapture(e.pointerId); } catch (_) {}
+    walkTo(p, e.clientX, e.clientY, true);
   });
+  p.svg.addEventListener('pointermove', e => {
+    if (!p.drawing || app.phase !== 'play' || p.finished || p.locked) return;
+    walkTo(p, e.clientX, e.clientY, false);
+  });
+  const stopDraw = () => { p.drawing = false; };
+  p.svg.addEventListener('pointerup', stopDraw);
+  p.svg.addEventListener('pointercancel', stopDraw);
+
+  p.resetBtn.addEventListener('click', () => resetStart(p));
 
   new ResizeObserver(() => fitBoard(p)).observe(panel.querySelector('.boardwrap'));
   app.players.push(p);
@@ -669,6 +727,7 @@ function paintGraph(p) {
     el.classList.toggle('opt', opt.has(i) && i !== cur);
     el.classList.toggle('touched', p.touched.has(i) && i !== cur);
   });
+  if (p.resetBtn) p.resetBtn.classList.toggle('off', cur < 0 && p.used.size === 0);
 }
 
 function edgeIndex(p, a, b) {
@@ -696,13 +755,47 @@ function flashNode(p, i) {
   setTimeout(() => { const cur = p.nodeEls[i]; if (cur) cur.classList.remove('bad'); }, 340);
 }
 
-function tapNode(p, i) {
+// 手指/鼠标位置 → 最近的点（没有就 -1）
+function nodeAt(p, cx, cy) {
+  const r = p.svg.getBoundingClientRect();
+  if (!r.width || !r.height) return -1;
+  const x = (cx - r.left) / r.width * 100;
+  const y = (cy - r.top) / r.height * 100;
+  let best = -1, bd = 9.5;
+  for (let i = 0; i < p.pts.length; i++) {
+    const d = Math.hypot(p.pts[i].x - x, p.pts[i].y - y);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+function walkTo(p, cx, cy, loud) {
+  const i = nodeAt(p, cx, cy);
+  if (i < 0) return;
+  if (p.pos === i) return;
+  tapNode(p, i, loud);
+}
+
+// 重置本关起点：清掉这一关已画的线，重新从任意一点起笔（计时不暂停）
+function resetStart(p) {
+  if (app.phase !== 'play' || p.finished || p.locked) return;
+  if (p.pos < 0 && p.used.size === 0) return;
+  p.used = new Set();
+  p.touched = new Set();
+  p.pos = -1;
+  paintGraph(p);
+  p.leftEl.innerHTML = '剩 <b>' + p.edges.length + '</b> 边';
+  p.tipEl.classList.remove('hot');
+  p.tipEl.textContent = '已重置 · 换个点重新起笔';
+}
+
+function tapNode(p, i, loud) {
   if (app.phase !== 'play' || p.finished || p.locked) return;
   if (p.pos < 0) {
     p.pos = i;
     p.touched.add(i);
     paintGraph(p);
-    p.tipEl.textContent = '从这里出发 · 每条线只走一次';
+    p.tipEl.textContent = '从这里起笔 · 一路画下去别抬笔';
     p.tipEl.classList.remove('hot');
     return;
   }
@@ -721,6 +814,7 @@ function tapNode(p, i) {
     if (!hasNext(p, i)) deadEnd(p);
     return;
   }
+  if (!loud) return;                 // 拖动扫过不相邻的点：静默忽略，免得一路乱闪
   flashNode(p, i);
   p.tipEl.classList.add('hot');
   p.tipEl.textContent = k >= 0 ? '这条线已经走过了 · 换一条' : '这两个点之间没有线';
@@ -1311,6 +1405,100 @@ window.addEventListener('resize', () => app.players.forEach(fitBoard));
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
+
+// ======================= 玩法演示 =======================
+(function demoInit() {
+  const layer = document.getElementById('demo');
+  const svg = document.getElementById('demoSvg');
+  const tipEl = document.getElementById('demoTip');
+  const btn = document.getElementById('btnDemo');
+  if (!layer || !svg || !btn) return;
+
+  // 演示图：五个点围成一圈，一笔就能走完
+  const P = [[14,48], [44,12], [86,30], [72,86], [24,74]];
+  const E = [[0,1],[1,2],[2,3],[3,4],[4,0]];
+  const PER = 900;          // 每画一条线用多久（ms）
+  const HOLD = 1200;        // 画完停留一下
+  const PERIOD = PER * E.length + HOLD;
+  const st = { on:false, raf:0, t0:0 };
+
+  svg.innerHTML =
+    E.map(([a,b],k) => `<line class="de" data-k="${k}" x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}"/>`).join('')
+    + P.map((q,i) => `<circle class="dn" data-i="${i}" cx="${q[0]}" cy="${q[1]}" r="3.1"/>`).join('')
+    + `<circle class="pen" cx="${P[0][0]}" cy="${P[0][1]}" r="4.6"/>`;
+  const lineEls = [...svg.querySelectorAll('line.de')];
+  const nodeEls = [...svg.querySelectorAll('circle.dn')];
+  const penEl = svg.querySelector('circle.pen');
+
+  // 样式（写在内联，避免各页 CSS 冲突）
+  const CSSIN = document.createElement('style');
+  CSSIN.textContent = `
+    #demoSvg line.de{ stroke:#4d5c96; stroke-width:1.15; stroke-linecap:round; }
+    #demoSvg line.de.on{ stroke:#7fe6ff; stroke-width:2.6; filter:drop-shadow(0 0 2.4px #66e0ff); }
+    #demoSvg circle.dn{ fill:#242b48; stroke:#8393cc; stroke-width:.9; }
+    #demoSvg circle.dn.start{ fill:#3a2a00; stroke:#ffd166; stroke-width:1.6; }
+    #demoSvg circle.dn.done{ fill:#0f2b36; stroke:#7fe6ff; }
+    #demoSvg circle.pen{ fill:#ffd166; opacity:0; filter:drop-shadow(0 0 4px #ffd166); }
+  `;
+  document.head.appendChild(CSSIN);
+
+  function paint(t) {
+    t = Math.max(0, t || 0);
+    const k = Math.min(E.length, Math.floor(t / PER));
+    const local = t < PER * E.length ? (t % PER) / PER : 1;
+    let start = 0;
+    if (k < E.length) {
+      const [a, b] = E[k];
+      const x = P[a][0] + (P[b][0] - P[a][0]) * local;
+      const y = P[a][1] + (P[b][1] - P[a][1]) * local;
+      penEl.setAttribute('cx', x.toFixed(2));
+      penEl.setAttribute('cy', y.toFixed(2));
+      penEl.style.opacity = '1';
+      start = a;
+    } else {
+      const last = E[E.length - 1][1];
+      penEl.setAttribute('cx', P[last][0]);
+      penEl.setAttribute('cy', P[last][1]);
+      penEl.style.opacity = '1';
+      start = last;
+    }
+    lineEls.forEach((el, i) => el.classList.toggle('on', i < k || (i === k && local > 0.02)));
+    nodeEls.forEach((el, i) => {
+      el.classList.toggle('start', i === 0 && t < PER);
+      el.classList.toggle('done', (i === 0 && k >= 1) || (i > 0 && i <= k));
+    });
+    let tip;
+    if (t < PER) tip = '从任意一个点起笔';
+    else if (k < E.length) tip = '手指别抬起来 · 一路连下去';
+    else tip = '每条线只走一次 · 绕完就过关';
+    if (tipEl.textContent !== tip) tipEl.textContent = tip;
+    tipEl.style.color = k >= E.length ? '#7be495' : '#ffd166';
+  }
+
+  function loop(now) {
+    if (!st.on) return;
+    let t = (now - st.t0) % PERIOD;
+    if (!(t >= 0)) t = 0;            // rAF 的首帧时间可能早于 t0
+    paint(t);
+    st.raf = requestAnimationFrame(loop);
+  }
+
+  paint(0);
+  btn.addEventListener('click', () => {
+    layer.classList.add('show');
+    st.on = true;
+    st.t0 = performance.now();
+    if (st.raf) cancelAnimationFrame(st.raf);
+    st.raf = requestAnimationFrame(loop);
+  });
+  document.getElementById('demoReplay').addEventListener('click', () => { st.t0 = performance.now(); });
+  document.getElementById('demoClose').addEventListener('click', () => {
+    st.on = false;
+    layer.classList.remove('show');
+    if (st.raf) cancelAnimationFrame(st.raf);
+    st.raf = 0;
+  });
+})();
 </script>
 </body>
 </html>

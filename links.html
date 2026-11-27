@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>班级专属链接</title>
+<style>
+  :root{
+    --bg:#05030c; --card:#12102a; --line:rgba(140,180,255,.22);
+    --cyan:#2ee6ff; --pink:#ff3d9a; --txt:#e9f2ff; --dim:#8b9dc9;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; padding:28px 24px 40px; background:var(--bg); color:var(--txt);
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+    background-image:
+      radial-gradient(900px 400px at 18% -8%, rgba(46,230,255,.14), transparent 70%),
+      radial-gradient(800px 380px at 92% 6%, rgba(255,61,154,.13), transparent 70%);
+    min-height:100vh;
+  }
+  header{ max-width:1560px; margin:0 auto 22px; display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap; }
+  h1{
+    font-size:40px; margin:0; letter-spacing:6px; font-weight:900; line-height:1;
+    text-shadow:0 0 2px #fff, 0 0 16px rgba(255,61,154,.75), 0 0 40px rgba(46,230,255,.4);
+  }
+  header p{ margin:0; font-size:14px; color:var(--dim); letter-spacing:1px; line-height:1.6; }
+  .grid{
+    max-width:1560px; margin:0 auto; display:grid; gap:18px;
+    grid-template-columns:repeat(auto-fit, minmax(310px, 1fr));
+  }
+  .card{
+    position:relative; background:linear-gradient(180deg,#151233,#0c0a1e);
+    border:1px solid var(--line); border-radius:18px; padding:18px 18px 16px;
+    box-shadow:0 14px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    display:flex; flex-direction:column; gap:12px;
+    overflow:hidden;
+  }
+  .card::before{
+    content:""; position:absolute; inset:0 0 auto; height:2px;
+    background:linear-gradient(90deg, transparent, var(--cyan), var(--pink), transparent);
+    opacity:.75;
+  }
+  .cls{ font-size:24px; font-weight:900; letter-spacing:3px; }
+  .cls small{ font-size:13px; font-weight:400; color:var(--dim); letter-spacing:1px; margin-left:8px; }
+  .qr{ background:#fff; border-radius:12px; padding:10px; align-self:center; line-height:0;
+    box-shadow:0 0 0 1px rgba(255,255,255,.18), 0 0 26px rgba(46,230,255,.18); }
+  .qr img{ width:160px; height:160px; display:block; }
+  .url{
+    font-size:12px; color:#a9c4ff; word-break:break-all; line-height:1.6;
+    background:rgba(8,6,20,.8); border:1px solid rgba(120,160,255,.16);
+    border-radius:10px; padding:9px 11px;
+  }
+  .act{ display:flex; gap:10px; margin-top:auto; }
+  button{
+    flex:1; font-family:inherit; font-size:14px; font-weight:700; letter-spacing:1px;
+    padding:10px 12px; border-radius:11px; cursor:pointer; color:#cfe0ff;
+    background:rgba(255,255,255,.05); border:1px solid rgba(140,170,255,.26); transition:.16s;
+  }
+  button:hover{ background:rgba(46,230,255,.16); color:#fff; border-color:rgba(46,230,255,.62); }
+  button.ok{ background:rgba(92,224,138,.18); border-color:rgba(92,224,138,.6); color:#dcffe9; }
+  footer{ max-width:1560px; margin:26px auto 0; font-size:13px; color:var(--dim); letter-spacing:1px; }
+  footer code{ color:#8ff2ff; font-family:inherit; }
+  @media (max-width:640px){
+    body{ padding:20px 14px 30px; }
+    h1{ font-size:28px; letter-spacing:3px; }
+    .qr img{ width:140px; height:140px; }
+  }
+  @media print{
+    body{ background:#fff; color:#111; padding:10mm; }
+    header p, footer{ color:#444; }
+    h1{ text-shadow:none; color:#111; font-size:24px; }
+    .cls small{ color:#666; }
+    .grid{ grid-template-columns:repeat(3, 1fr); gap:8mm; }
+    .card{ background:#fff; border:1px solid #ccc; box-shadow:none; }
+    .card::before{ display:none; }
+    .url{ background:#f6f6f6; color:#222; border-color:#ddd; }
+    button{ display:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>班级专属链接</h1>
+  <p>每个班一条，点开就是本班游戏厅（榜、名单都自动跟着本班）<br>手机上扫二维码即可进入；复制链接可直接发班级群</p>
+</header>
+
+<main class="grid">
+    <section class="card">
+      <div class="cls">三（1）<small>本班游戏厅</small></div>
+      <div class="qr"><img alt="三（1） 链接二维码" src="data:image/png;base64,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"></div>
+      <div class="url">https://tardis923.github.io/4399/?c=三（1）</div>
+      <div class="act">
+        <button class="copy" data-url="https://tardis923.github.io/4399/?c=%E4%B8%89%EF%BC%881%EF%BC%89">复制链接</button>
+        <button class="open" data-open="https://tardis923.github.io/4399/?c=%E4%B8%89%EF%BC%881%EF%BC%89">打开本班</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="cls">三（2）<small>本班游戏厅</small></div>
+      <div class="qr"><img alt="三（2） 链接二维码" src="data:image/png;base64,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"></div>
+      <div class="url">https://tardis923.github.io/4399/?c=三（2）</div>
+      <div class="act">
+        <button class="copy" data-url="https://tardis923.github.io/4399/?c=%E4%B8%89%EF%BC%882%EF%BC%89">复制链接</button>
+        <button class="open" data-open="https://tardis923.github.io/4399/?c=%E4%B8%89%EF%BC%882%EF%BC%89">打开本班</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="cls">四（1）<small>本班游戏厅</small></div>
+      <div class="qr"><img alt="四（1） 链接二维码" src="data:image/png;base64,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"></div>
+      <div class="url">https://tardis923.github.io/4399/?c=四（1）</div>
+      <div class="act">
+        <button class="copy" data-url="https://tardis923.github.io/4399/?c=%E5%9B%9B%EF%BC%881%EF%BC%89">复制链接</button>
+        <button class="open" data-open="https://tardis923.github.io/4399/?c=%E5%9B%9B%EF%BC%881%EF%BC%89">打开本班</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="cls">四（2）<small>本班游戏厅</small></div>
+      <div class="qr"><img alt="四（2） 链接二维码" src="data:image/png;base64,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"></div>
+      <div class="url">https://tardis923.github.io/4399/?c=四（2）</div>
+      <div class="act">
+        <button class="copy" data-url="https://tardis923.github.io/4399/?c=%E5%9B%9B%EF%BC%882%EF%BC%89">复制链接</button>
+        <button class="open" data-open="https://tardis923.github.io/4399/?c=%E5%9B%9B%EF%BC%882%EF%BC%89">打开本班</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="cls">五（1）<small>本班游戏厅</small></div>
+      <div class="qr"><img alt="五（1） 链接二维码" src="data:image/png;base64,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"></div>
+      <div class="url">https://tardis923.github.io/4399/?c=五（1）</div>
+      <div class="act">
+        <button class="copy" data-url="https://tardis923.github.io/4399/?c=%E4%BA%94%EF%BC%881%EF%BC%89">复制链接</button>
+        <button class="open" data-open="https://tardis923.github.io/4399/?c=%E4%BA%94%EF%BC%881%EF%BC%89">打开本班</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="cls">五（2）<small>本班游戏厅</small></div>
+      <div class="qr"><img alt="五（2） 链接二维码" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAU0AAAFNCAIAAAALkqqTAAAFt0lEQVR42u3dsW0bQRCG0aGg0IlKUP9FqQQnzk8dMFjsjf/Zey+nRVH8sAd4sPO6rquAo334CEDngM4BnQM6B3QO6BzQOaBz0Dmgc0DngM4BnQM6B3QO6Bwe4XPtZX++vuf+zv/+/iz8Xm9etd32t7H977X9bYR8vKO/vc5z8NwO6BzQOaBzQOeAzgGdA3XDnEzt/n/8ip+FGD1qsn00aO3TyJ9QOvXb6zwHz+2AzgGdAzoHdA7oHNA5cMecTMWPmriFph5wT87232v0t9d5Dp7bAZ0DOgd0Dugc0Dmgc6B5TqYOXclUjUMjna/qnPEYvQvJeQ7oHNA5oHNA54DOQeeAzoEyJzNN/rRG5yRP52e4/T4ZnOegc0DngM4BnQM6B3QO6Byo/zcn07lopvMdvpnWWBvkyF8ntLbIae2DClkalf/tdZ6D53ZA54DOAZ0DOgd0DugcqN45mdFXfHTuJ8rfu9Q55BMyUHTqBTXOc/DcDugc0Dmgc0DngM4BnQPLczKj79bY/nuNHjXx93KeAzoHdA7oHNA5oHNA54DOoczJlHs86vjxj84dTyE3FHV+UCFv3nkOntsBnQM6B3QO6BzQOaBz4I69S9U4NHLquE7+fTL5S6MeOMnjPAfP7YDOAZ0DOgd0Dugc0Dnw1uu6rvC3GDJcsTYLsX2sJf/qkgfeJ5M/AOY8B8/tgM4BnQM6B3QO6BzQOdB8n0znZMj2V639g6OX9XTOGnWumgr5lTvv/3Geg+d2QOeAzgGdAzoHdA7oHFiekzl14CHkzpBTr3/Z/mnkf4YhfxTnOXhuB3QO6BzQOaBzQOeAzoGcvUvbr5oJ+VkhUyghC49CbrzpnOQxJwPoHNA5oHNA56BzQOeAzoEaPieTf49H5wKdzqVR+SM0o/dJhfwpneeAzgGdg84BnQM6B3QO6Byoc++TqfjrX0IuV+m8QWX0hFLIMqyQwRvnOXhuB3QO6BzQOaBzQOeAzoHmOZkHLlfqvLokZPvPqZuhKuOiJOc5oHPQOaBzQOeAzgGdAzoHavjepZq8uijkjpf8oZFTJ5TyvxvOc/DcDugc0Dmgc0DngM4BnQN33Cdz6qUxD7ygJn+RU8WvtaqMgSLnOXhuB3QO6BzQOaBzQOeAzoGqz9HvPmSpTf4lJPnDMCHfjc5hmM6f5TwHz+2AzgGdAzoHdA7oHNA50Lx3qXO4onOqYfsip2rcDFVGnvLmmtwnA+gc0DnoHNA5oHNA54DOgRo+J1PxYxL5Ey+nDo2E/F75g1LOc0DnoHNA54DOAZ0DOgd0DlTM3qWQxUD5y5Vq8ghNTR7XqfidXO6TAXQO6Bx0Dugc0Dmgc0DnQE2Yk6n4KZRqvGmkc1ojZJ4kZDQo5LsRcoeS8xw8twM6B3QO6BzQOaBzQOfAHXMyIZMhlXH7R8jU0PZXhawuqvgpr5AlX85z8NwO6BzQOaBzQOeAzgGdA8tzMp1XYXT+rPyRjJA3n7/+KeQ+mbWJl+1v3nkOntsBnQM6B3QO6BzQOaBzYHlOZvQ8yfYhhM5rUjovjem88KQyBopChrLMyQA6B3QOOgd0Dugc0Dmgc6Am7F0KGZMIWckUspFn9FzTqVfN2LsEeG4HdA7oHHQO6BzQOaBzoIbPyVTG7EodOq3R+aqQJUTbf9YDt1A5z8FzO6BzQOeAzgGdAzoHdA40z8mMtv2Kj/wbb0JWMm1/hyFXA7lPBvDcDugc0DnoHNA5oHNA50CZk6nEO15Chkbe/IOjV03lb4YavfHKeQ6e2wGdAzoHdA7oHNA5oHOgeU5m9JqkylhClD+70nmfTMj+L+c5oHNA54DOAZ0DOgedAzoH6pFzMqOHELbv8cmfycnfTxSyC6kmz4Y5z8FzO6BzQOeAzgGdAzoHdA5Uva7r8imA8xzQOaBzQOeAzgGdAzoHnQM6B3QO6BzQOaBzQOeAzgGdg86B+X4Bn0vkAyKDGZMAAAAASUVORK5CYII="></div>
+      <div class="url">https://tardis923.github.io/4399/?c=五（2）</div>
+      <div class="act">
+        <button class="copy" data-url="https://tardis923.github.io/4399/?c=%E4%BA%94%EF%BC%882%EF%BC%89">复制链接</button>
+        <button class="open" data-open="https://tardis923.github.io/4399/?c=%E4%BA%94%EF%BC%882%EF%BC%89">打开本班</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="cls">六（1）<small>本班游戏厅</small></div>
+      <div class="qr"><img alt="六（1） 链接二维码" src="data:image/png;base64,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"></div>
+      <div class="url">https://tardis923.github.io/4399/?c=六（1）</div>
+      <div class="act">
+        <button class="copy" data-url="https://tardis923.github.io/4399/?c=%E5%85%AD%EF%BC%881%EF%BC%89">复制链接</button>
+        <button class="open" data-open="https://tardis923.github.io/4399/?c=%E5%85%AD%EF%BC%881%EF%BC%89">打开本班</button>
+      </div>
+    </section>
+</main>
+
+<footer>全年级大厅（不带班级）：<code>https://tardis923.github.io/4399/</code></footer>
+
+<script>
+document.addEventListener('click', async e => {
+  const o = e.target.closest('button.open');
+  if (o) { window.open(o.dataset.open, '_blank'); return; }
+  const b = e.target.closest('button.copy');
+  if (!b) return;
+  const text = b.dataset.url;
+  const label = b.textContent;
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    b.textContent = '已复制 ✓'; b.classList.add('ok');
+  } catch (err) {
+    b.textContent = '手动复制上面的网址';
+    b.classList.remove('ok');
+  }
+  setTimeout(() => { b.textContent = label; b.classList.remove('ok'); }, 1800);
+});
+</script>
+</body>
+</html>

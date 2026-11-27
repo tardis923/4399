@@ -110,8 +110,8 @@
     display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:4;
   }
   .ready-btn{
-    pointer-events:auto; font-size:30px; font-weight:800; letter-spacing:3px;
-    padding:16px 44px; border-radius:18px;
+    pointer-events:auto; font-size:27px; font-weight:800; letter-spacing:3px;
+    padding:15px 40px; border-radius:18px;
     background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border:1px solid #6ea8ff;
     box-shadow:0 10px 28px #000a;
   }
@@ -252,7 +252,7 @@
     <button id="btnNext" class="ghost">换一组</button>
     <button id="btnRank" class="ghost">排行榜</button>
     <div class="title"><h1>箱体解码 <small>5 关 · 记住密码，把箱子打开<span id="classTag"></span></small></h1></div>
-    <div class="ctrl"><span id="status">先选姓名，再按格子上的「开始」</span></div>
+    <div class="ctrl"><span id="status">先选姓名，再点格子上的「点击准备」</span></div>
   </header>
   <main id="boards"></main>
 </div>
@@ -377,7 +377,7 @@ function makePlayer(i) {
       </div>
       <div class="keys"></div>
       <div class="dials"></div>
-      <div class="cover"><button class="ready-btn">开始</button></div>
+      <div class="cover"><button class="ready-btn">点击准备</button></div>
       <div class="namepop">
         <div class="namepop-head"><span>点自己的名字</span><button class="ghost namepop-x">关闭</button></div>
         <div class="namepop-list"></div>
@@ -670,7 +670,7 @@ function resetPanel(p) {
   p.stage.classList.remove('cd');
   p.readyBtn.style.display = '';
   p.readyBtn.disabled = false;
-  p.readyBtn.textContent = '开始';
+  p.readyBtn.textContent = '点击准备';
   p.readyBtn.classList.remove('on');
   p.timeEl.className = 'time';
   p.timeEl.textContent = '00:00.0';
@@ -686,7 +686,7 @@ function armGame() {
   if (app.cdTimer) { clearTimeout(app.cdTimer); app.cdTimer = 0; }
   app.players.forEach(resetPanel);
   applyPhaseVisual();
-  statusEl.textContent = '先选姓名，再按格子上的「开始」';
+  statusEl.textContent = '先选姓名，再点格子上的「点击准备」';
 }
 
 function readyCount() { return app.players.filter(p => p.ready).length; }

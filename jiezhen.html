@@ -99,8 +99,8 @@
   .stage.done .prog, .stage.done .stage-colors, .stage.done .stage-tip, .stage.done .stage-info, .stage.done .mirrorbox{display:none;}
   .stage.done{justify-content:flex-start; padding-top:clamp(6px,2vh,20px);}
   .ready-btn{
-    pointer-events:auto; font-size:32px; font-weight:800; letter-spacing:3px;
-    padding:18px 52px; border-radius:18px;
+    pointer-events:auto; font-size:27px; font-weight:800; letter-spacing:3px;
+    padding:16px 40px; border-radius:18px;
     background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border:1px solid #6ea8ff;
     box-shadow:0 10px 28px #000a;
   }
@@ -289,7 +289,7 @@
     <button id="btnRank" class="ghost">排行榜</button>
     <div class="title"><h1>同色连线 <small>6 关 · 5×5 → 6×6 → 7×7<span id="classTag"></span></small></h1></div>
     <div class="ctrl">
-      <span id="status">四人各按自己棋盘上的「开始」</span>
+      <span id="status">四人各点自己棋盘上的「点击准备」</span>
     </div>
   </header>
   <main id="boards"></main>
@@ -896,7 +896,7 @@ function armGame(newPuzzles) {
   if (app.cdTimer) { clearTimeout(app.cdTimer); app.cdTimer = 0; }
   app.players.forEach(resetPanel);
   applyPhaseVisual();
-  statusEl.textContent = '先选姓名，再按棋盘上的「开始」';
+  statusEl.textContent = '先选姓名，再点棋盘上的「点击准备」';
   updateBoardList();
 }
 
@@ -1909,7 +1909,7 @@ if (!CLASS_CODE) {
   app.roundSets = ROUNDS.map(r => buildRoundSet(r.k, r.n, Math.random, 4));
   app.players.forEach(resetPanel);
   applyPhaseVisual();
-  statusEl.textContent = '先选姓名，再按棋盘上的「开始」';
+  statusEl.textContent = '先选姓名，再点棋盘上的「点击准备」';
   classTag.textContent = ' · ' + CLASS_CODE + ' 班';
   document.title = '同色连线 · ' + CLASS_CODE + ' 班';
 }

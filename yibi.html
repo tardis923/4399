@@ -63,7 +63,7 @@
   .mini-reset.off{ opacity:.35; }
   .round-label{font-size:16px; font-weight:800; color:#9fb4ff;}
   .left-nums{font-size:16px; font-weight:800; color:#8fd8ad;}
-  .left-nums b{font-size:20px; color:#ffd166;}
+  .left-nums b{font-size:24px; color:#ffd166;}
   .time{
     font-variant-numeric:tabular-nums; font-size:clamp(28px,5vh,58px); font-weight:900;
     color:#cfe0ff; letter-spacing:2px; line-height:1; text-shadow:0 4px 18px #0008;
@@ -80,8 +80,10 @@
   }
   .graph.pre{ filter:blur(16px) saturate(.22) brightness(.16); }
   .graph.dim{ filter:saturate(.4) brightness(.62); opacity:.55; }
-  .graph line.e{ stroke:#4d5c96; stroke-width:1.15; stroke-linecap:round; }
-  .graph line.e.on{ stroke:#7fe6ff; stroke-width:2.4; filter:drop-shadow(0 0 2.4px #66e0ff); }
+  .graph line.e{ stroke:#3b4470; stroke-width:1.05; stroke-linecap:round; }
+  .graph line.e.on{ stroke:#b6f4ff; stroke-width:2.8; filter:drop-shadow(0 0 3px #7fe6ff); }
+  .graph line.e.hint{ stroke:#ffd166; animation:edgePulse .9s ease-in-out infinite; }
+  @keyframes edgePulse{ 0%,100%{ stroke:#ffd16655; } 50%{ stroke:#ffd166; } }
   .graph circle.nd{ fill:#242b48; stroke:#8393cc; stroke-width:.9; transition:fill .12s, stroke .12s; }
   .graph circle.nd.touched{ fill:#1b4444; stroke:#5ec8e0; }
   .graph circle.nd.opt{ fill:#3d3418; stroke:#ffd166; stroke-width:1.1; }
@@ -712,7 +714,11 @@ function renderGraph(p) {
 
 function paintGraph(p) {
   if (!p.lineEls.length) return;
-  p.lineEls.forEach((el, k) => el.classList.toggle('on', p.used.has(k)));
+  const remain = p.edges.length - p.used.size;
+  p.lineEls.forEach((el, k) => {
+    el.classList.toggle('on', p.used.has(k));
+    el.classList.toggle('hint', !p.used.has(k) && remain > 0 && remain <= 2);
+  });
   const cur = p.pos;
   const opt = new Set();
   if (cur >= 0) {
@@ -810,7 +816,7 @@ function tapNode(p, i, loud) {
     p.leftEl.innerHTML = '剩 <b>' + left + '</b> 边';
     p.tipEl.classList.remove('hot');
     if (left === 0) { p.tipEl.textContent = '这张图走完了'; nextRound(p); return; }
-    p.tipEl.textContent = LEVELS[p.round].tip;
+    p.tipEl.textContent = left <= 2 ? `还剩 ${left} 条线 · 沿着亮起来的线画` : LEVELS[p.round].tip;
     if (!hasNext(p, i)) deadEnd(p);
     return;
   }

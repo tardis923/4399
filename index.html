@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>班级游戏厅</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{
+    --pink:#ff3d9a; --cyan:#2ee6ff; --yellow:#ffd23f; --violet:#a78bfa;
+    --font:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; }
+  body{
+    font-family:var(--font); color:#e9f2ff; background:#05030c;
+    min-height:100vh; overflow-x:hidden;
+    display:flex; flex-direction:column; align-items:center;
+  }
+
+  /* ---------- 背景光 ---------- */
+  .bg{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .bg::before{
+    content:""; position:absolute; inset:-20% -10% auto -10%; height:70%;
+    background:
+      radial-gradient(50% 55% at 20% 0%, rgba(255,61,154,.28), transparent 70%),
+      radial-gradient(45% 50% at 78% 8%, rgba(46,230,255,.26), transparent 72%),
+      radial-gradient(40% 40% at 50% 0%, rgba(167,139,250,.22), transparent 70%);
+    filter:blur(6px);
+  }
+  .bg::after{
+    content:""; position:absolute; left:-40%; right:-40%; bottom:-30%; height:70%;
+    background-image:
+      linear-gradient(rgba(120,220,255,.16) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(120,220,255,.16) 1px, transparent 1px);
+    background-size:78px 78px;
+    transform:perspective(560px) rotateX(66deg);
+    transform-origin:50% 100%;
+    mask-image:linear-gradient(180deg, transparent 6%, #000 55%);
+    -webkit-mask-image:linear-gradient(180deg, transparent 6%, #000 55%);
+  }
+
+  /* ---------- 顶部 ---------- */
+  header{
+    position:relative; z-index:2; width:min(1740px,97vw);
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 4px 4px;
+  }
+  .brand{ display:flex; align-items:baseline; gap:16px; }
+  .brand h1{
+    font-size:48px; font-weight:900; letter-spacing:9px; line-height:1;
+    color:#fff;
+    text-shadow:
+      0 0 2px #fff,
+      0 0 14px rgba(255,61,154,.85),
+      0 0 34px rgba(255,61,154,.55),
+      0 0 60px rgba(46,230,255,.35);
+    animation:flick 4.6s infinite;
+  }
+  .brand .en{
+    font-size:12px; letter-spacing:4px; color:#8ea2d8; font-weight:700;
+    border-left:2px solid rgba(46,230,255,.5); padding-left:14px; line-height:1.7;
+  }
+  @keyframes flick{
+    0%,96%,100%{ opacity:1 }
+    97%{ opacity:.72 } 98%{ opacity:1 } 99%{ opacity:.82 }
+  }
+
+  .cls-wrap{ position:relative; }
+  #clsBtn{
+    font-family:var(--font); font-size:17px; font-weight:700; letter-spacing:2px;
+    padding:11px 24px; border-radius:40px; cursor:pointer; color:#dff6ff;
+    background:linear-gradient(180deg, rgba(46,230,255,.18), rgba(46,230,255,.04));
+    border:1px solid rgba(46,230,255,.55);
+    box-shadow:0 0 22px rgba(46,230,255,.28), inset 0 1px 0 rgba(255,255,255,.22);
+    transition:.18s;
+  }
+  #clsBtn:hover{ box-shadow:0 0 34px rgba(46,230,255,.5); transform:translateY(-1px); }
+  #clsBtn .dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:9px;
+    background:var(--cyan); box-shadow:0 0 10px var(--cyan); vertical-align:middle; }
+
+  .cls-pop{
+    position:absolute; right:0; top:calc(100% + 12px); z-index:20;
+    width:280px; padding:14px; border-radius:18px; display:none;
+    background:linear-gradient(180deg,#1a1436,#0d0a1e);
+    border:1px solid rgba(120,200,255,.3);
+    box-shadow:0 24px 60px rgba(0,0,0,.7);
+  }
+  .cls-pop.open{ display:block; }
+  .cls-pop p{ font-size:13px; color:#8b9dc9; margin-bottom:10px; letter-spacing:1px; }
+  .cls-pop .grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .cls-pop button{
+    font-family:var(--font); font-size:15px; padding:9px 6px; border-radius:10px; cursor:pointer;
+    color:#cbdcff; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.16);
+    transition:.15s;
+  }
+  .cls-pop button:hover{ background:rgba(46,230,255,.16); border-color:rgba(46,230,255,.6); color:#fff; }
+  .cls-pop button.on{ background:rgba(46,230,255,.22); border-color:var(--cyan); color:#fff; }
+
+  /* ---------- 大厅：一行两个游戏，游戏右边配自己的榜 ---------- */
+  .hall{
+    position:relative; z-index:2; width:min(1740px,97vw);
+    display:grid; grid-template-columns:1fr 1fr; gap:20px 26px;
+    padding:8px 0 0;
+  }
+  .pair{ display:flex; gap:16px; align-items:stretch; height:452px; }
+  .pair.empty{ opacity:.5; }
+
+  /* ---------- 街机柜 ---------- */
+  .cab{
+    --c:var(--cyan); --crgb:46,230,255;
+    position:relative; width:452px; flex:0 0 452px; height:100%;
+    border-radius:24px 24px 14px 14px;
+    background:linear-gradient(180deg, #2b2250 0%, #1b1536 42%, #120d26 100%);
+    border:1px solid rgba(255,255,255,.16);
+    box-shadow:
+      0 28px 60px rgba(0,0,0,.65),
+      inset 0 1px 0 rgba(255,255,255,.2),
+      inset 0 -26px 50px rgba(0,0,0,.5);
+    transition:transform .25s, box-shadow .25s;
+    overflow:hidden;
+  }
+  .cab::before{
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(115deg, rgba(255,255,255,.13), transparent 34%, transparent 66%, rgba(255,255,255,.06));
+  }
+  .cab:not(.soon):hover{ transform:translateY(-6px); box-shadow:0 36px 76px rgba(0,0,0,.7), 0 0 40px -8px var(--c); }
+
+  .marquee{
+    position:relative; height:74px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:3px;
+    border-bottom:1px solid rgba(255,255,255,.1);
+    background:linear-gradient(180deg, rgba(255,255,255,.06), transparent);
+  }
+  .bulbs{ position:absolute; left:14px; right:14px; top:8px; display:flex; justify-content:space-between; }
+  .bulb{ width:6px; height:6px; border-radius:50%; background:var(--c);
+    box-shadow:0 0 8px var(--c), 0 0 14px var(--c); opacity:.45;
+    animation:blink 1.6s infinite; }
+  @keyframes blink{ 0%,100%{opacity:.3} 50%{opacity:1} }
+
+  .marquee h2{ font-size:26px; letter-spacing:5px; font-weight:900; color:#fff;
+    text-shadow:0 0 10px var(--c), 0 0 26px rgba(255,255,255,.35); }
+  .marquee .en2{ font-size:10px; letter-spacing:3px; color:rgba(255,255,255,.45); font-weight:700; }
+
+  .screen{
+    position:relative; margin:10px 16px 0; height:150px; border-radius:12px; overflow:hidden;
+    background:radial-gradient(120% 110% at 50% -10%, #0a2036 0%, #050a16 62%, #02040a 100%);
+    border:1px solid rgba(140,225,255,.28);
+    box-shadow:inset 0 0 40px rgba(46,200,255,.16), inset 0 2px 0 rgba(255,255,255,.14);
+  }
+  .scan{ position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg, rgba(255,255,255,.055) 0 1px, transparent 1px 3px); }
+  .screen .glare{ position:absolute; inset:0;
+    background:linear-gradient(105deg, rgba(255,255,255,.1), transparent 42%); }
+
+  .art{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+
+  .art-jz{ position:relative; width:118px; height:118px; }
+  .art-jz .node{ position:absolute; width:12px; height:12px; border-radius:50%;
+    transform:translate(-50%,-50%); box-shadow:0 0 12px currentColor; }
+  .art-jz svg{ position:absolute; inset:0; width:100%; height:100%; }
+
+  .art-sz{ display:grid; grid-template-columns:repeat(4,30px); gap:5px; }
+  .art-sz i{
+    display:flex; align-items:center; justify-content:center; height:30px; border-radius:7px;
+    font-style:normal; font-family:Consolas,monospace; font-size:14px; font-weight:700; color:#ffe98a;
+    background:rgba(255,210,63,.09); border:1px solid rgba(255,210,63,.3);
+    box-shadow:inset 0 0 12px rgba(255,210,63,.12);
+  }
+  .art-sz i.hit{ background:rgba(255,210,63,.28); color:#fff; border-color:rgba(255,210,63,.85);
+    box-shadow:0 0 14px rgba(255,210,63,.6); }
+
+  .art-dec{ display:flex; flex-direction:column; gap:9px; align-items:center; }
+  .art-dec .cells{ display:flex; gap:7px; }
+  .art-dec .cells b{
+    width:34px; height:40px; display:flex; align-items:center; justify-content:center;
+    border-radius:8px; font-size:17px; color:#ffd7ec;
+    background:rgba(255,61,154,.1); border:1px solid rgba(255,61,154,.38);
+    box-shadow:inset 0 0 14px rgba(255,61,154,.14);
+  }
+  .art-dec .cells b.ok{ color:#fff; border-color:rgba(255,61,154,.9); box-shadow:0 0 14px rgba(255,61,154,.55); }
+  .art-dec .lamp{ display:flex; gap:5px; }
+  .art-dec .lamp s{ width:18px; height:3px; border-radius:2px; background:rgba(255,61,154,.25); }
+  .art-dec .lamp s.on{ background:#ff3d9a; box-shadow:0 0 8px #ff3d9a; }
+
+  .panel{ padding:10px 18px 20px; display:flex; flex-direction:column; gap:7px; }
+  .chips{ display:flex; gap:7px; align-items:center; }
+  .chip{ font-size:11.5px; letter-spacing:1.5px; padding:4px 10px; border-radius:16px;
+    color:var(--c); border:1px solid rgba(var(--crgb),.5); background:rgba(var(--crgb),.1); white-space:nowrap; }
+  .chip.dim{ color:#c9d6f2; border-color:rgba(255,255,255,.2); background:rgba(255,255,255,.06); }
+
+  .panel p.desc{ font-size:14px; line-height:1.55; color:#b9c8ea; min-height:44px; }
+  .stats{ display:flex; gap:12px; font-size:12.5px; color:#7f90bd; }
+  .stats b{ color:#dfeaff; font-weight:700; font-family:Consolas,monospace; }
+
+  .start{
+    margin-top:auto; height:46px; border-radius:12px; cursor:pointer;
+    font-family:var(--font); font-size:17px; font-weight:800; letter-spacing:5px; color:#05121a;
+    background:linear-gradient(180deg, #7cf3ff, var(--c) 60%, #0fb9d6);
+    border:1px solid rgba(255,255,255,.6);
+    box-shadow:0 8px 22px -8px var(--c), inset 0 -3px 0 rgba(0,0,0,.28), inset 0 2px 0 rgba(255,255,255,.55);
+    transition:.15s;
+  }
+  .start:hover{ filter:brightness(1.08); transform:translateY(-2px); }
+  .start:active{ transform:translateY(1px); }
+
+  .cab.soon{ filter:saturate(.55) brightness(.86); }
+  .cab.soon .start{
+    color:#7b86a8; cursor:not-allowed;
+    background:linear-gradient(180deg,#3a3f58,#252a3d);
+    border-color:rgba(255,255,255,.2); box-shadow:none;
+  }
+  .soon-badge{
+    position:absolute; top:10px; right:10px; z-index:4; padding:3px 9px; border-radius:7px;
+    font-size:10.5px; letter-spacing:2px; font-weight:700; color:#ffd23f;
+    background:rgba(0,0,0,.55); border:1px dashed rgba(255,210,63,.7);
+  }
+  .coin{
+    position:absolute; left:50%; bottom:7px; transform:translateX(-50%);
+    width:110px; height:8px; border-radius:4px;
+    background:linear-gradient(180deg,#0b0a16,#2b2f45 55%,#0b0a16);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .coin::after{
+    content:""; position:absolute; left:9px; right:9px; top:3px; height:2px;
+    border-radius:2px; background:var(--c); opacity:.5; box-shadow:0 0 10px var(--c);
+  }
+
+  /* ---------- 游戏右侧的迷你榜 ---------- */
+  .rankbox{
+    flex:1 1 auto; min-width:0; height:100%;
+    display:flex; flex-direction:column; gap:6px; padding:12px 14px 10px;
+    border-radius:16px; --c:var(--cyan); --crgb:46,230,255;
+    background:linear-gradient(180deg, rgba(26,21,50,.9), rgba(11,8,24,.9));
+    border:1px solid rgba(120,160,255,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .rb-title{ font-size:14px; letter-spacing:1px; color:#dfe9ff; font-weight:700; }
+  .rb-title b{ color:var(--c); }
+  .rb-sub{ font-size:11px; letter-spacing:1px; color:#6d7ca6; }
+  .rb-cols, .rbrow{ display:grid; grid-template-columns:26px 1fr auto; align-items:center; gap:8px; }
+  .rb-cols{ font-size:11px; letter-spacing:1px; color:#5f7099; padding:2px 4px 0; }
+  .rb-cols span:nth-child(3){ text-align:right; }
+  .rb-rows{ display:flex; flex-direction:column; gap:5px; flex:1; }
+  .rb-rows .rb-empty{ margin:auto; text-align:center; }
+  .rbrow{
+    padding:5px 6px; border-radius:8px; font-size:12.5px;
+    background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.05);
+  }
+  .rbrow .n{ font-family:Consolas,monospace; font-weight:900; color:#8296c4; }
+  .rbrow .n.top{ color:var(--yellow); text-shadow:0 0 8px rgba(255,210,63,.55); }
+  .rbrow .m{ color:#e6eeff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rbrow .t{ text-align:right; font-family:Consolas,monospace; color:var(--cyan); font-weight:700; font-size:12px; }
+  .rb-click{ cursor:pointer; }
+  .rb-click:hover{ background:rgba(46,230,255,.12); border-color:rgba(46,230,255,.4); }
+  .rb-foot{ margin-top:auto; font-size:11px; color:#6d7ca6; display:flex; justify-content:space-between; }
+  .rb-empty{ font-size:12.5px; color:#6d7ca6; padding:10px 6px; line-height:1.8; }
+  .rbrow{ padding:6px 7px; font-size:13px; }
+
+  /* 占位柜 */
+  .slot{
+    flex:0 0 452px; height:100%; border-radius:24px; display:flex; align-items:center; justify-content:center;
+    border:1px dashed rgba(255,255,255,.18); background:rgba(255,255,255,.02);
+    font-size:14px; letter-spacing:2px; color:#6b789e;
+  }
+  .slot-in{ width:100%; max-width:520px; margin:0 auto; padding:0 30px; }
+  .slot-t{ font-size:12px; letter-spacing:4px; color:#7a89b3; margin-bottom:16px; }
+  .slot ul{ list-style:none; display:flex; flex-direction:column; gap:12px; }
+  .slot li{ font-size:14px; color:#8c9ac2; }
+  .slot li b{ color:#cfe0ff; font-weight:700; margin-right:8px; }
+  .slot-f{ margin-top:18px; font-size:12px; color:#5f6c92; letter-spacing:1px; }
+  .slot{ flex:1 1 auto; }
+
+  .foot-note{
+    position:relative; z-index:2; margin:10px 0 16px; font-size:12px; letter-spacing:2px; color:#5c6a92;
+  }
+
+  /* ---------- 名单管理（老师用） ---------- */
+  #rosterBtn{
+    font-family:var(--font); font-size:13px; font-weight:700; letter-spacing:2px;
+    padding:9px 18px; border-radius:30px; cursor:pointer; color:#d7e6ff;
+    background:rgba(46,230,255,.10); border:1px solid rgba(46,230,255,.42);
+    transition:.18s; margin-left:auto;
+  }
+  #rosterBtn:hover{ color:#fff; border-color:rgba(46,230,255,.6); box-shadow:0 0 18px rgba(46,230,255,.28); }
+
+  #rosterLayer{
+    position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+    background:rgba(3,2,10,.74); backdrop-filter:blur(4px); padding:20px;
+  }
+  #rosterLayer.show{ display:flex; }
+  .roster-box{
+    width:min(720px,94vw); max-height:88vh; display:flex; flex-direction:column;
+    background:linear-gradient(180deg,#171233,#0b0819); border:1px solid rgba(120,200,255,.28);
+    border-radius:20px; padding:20px 22px; box-shadow:0 30px 80px rgba(0,0,0,.75);
+  }
+  .roster-box h3{ font-size:20px; letter-spacing:3px; color:#fff; margin-bottom:8px; }
+  .roster-box .tip{ font-size:13px; line-height:1.75; color:#8b9dc9; margin-bottom:14px; }
+  .roster-box .tip b{ color:#57e8ff; font-weight:700; }
+  .roster-box h3 #rosterCls{ color:#57e8ff; font-size:17px; margin-left:10px; letter-spacing:1px; }
+  #rosterInput{
+    flex:1; min-height:180px; width:100%; resize:vertical; font-family:var(--font);
+    font-size:15px; line-height:1.75; padding:12px 14px; border-radius:14px; color:#eaf4ff;
+    background:rgba(8,6,20,.85); border:1px solid rgba(120,160,255,.26);
+  }
+  #rosterInput:focus{ outline:none; border-color:rgba(46,230,255,.7); box-shadow:0 0 0 3px rgba(46,230,255,.12); }
+  .roster-foot{ display:flex; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap; }
+  .roster-foot .cnt{ font-size:13px; color:#8b9dc9; margin-right:auto; letter-spacing:1px; }
+  .roster-foot .cnt b{ color:#57e8ff; font-size:16px; }
+  .roster-foot button{
+    font-family:var(--font); font-size:14px; padding:9px 18px; border-radius:12px; cursor:pointer;
+    color:#cfe0ff; background:rgba(255,255,255,.05); border:1px solid rgba(140,170,255,.28); transition:.16s;
+  }
+  .roster-foot button:hover{ background:rgba(46,230,255,.14); color:#fff; }
+  .roster-foot button.primary{ color:#05121a; font-weight:800; border:none;
+    background:linear-gradient(180deg,#8df6ff,#2ee6ff); box-shadow:0 0 22px rgba(46,230,255,.4); }
+  .roster-foot button.danger{ color:#ff9bc0; border-color:rgba(255,61,154,.4); }
+  .roster-foot button.ok{ color:#8ff2ff; border-color:rgba(46,230,255,.45); }
+  .roster-foot button:disabled, #rosterInput:disabled{ opacity:.45; cursor:not-allowed; }
+
+  @media (max-width:1600px){
+    .cab{ flex:0 0 400px; width:400px; }
+    .brand h1{ font-size:42px; }
+  }
+  @media (max-width:1200px){
+    .hall{ grid-template-columns:1fr; }
+    .pair{ height:auto; flex-wrap:wrap; }
+    .cab{ flex:1 1 380px; height:452px; }
+    .rankbox{ flex:1 1 280px; height:452px; }
+    .slot{ flex:1 1 380px; }
+  }
+  @media (max-width:760px){
+    header{ width:100%; padding:12px 16px 2px; flex-direction:column; align-items:flex-start; gap:10px; }
+    .brand{ gap:8px; }
+    .brand h1{ font-size:29px; letter-spacing:3px; }
+    .brand .en{ border-left:none; padding-left:0; font-size:10.5px; letter-spacing:2px; line-height:1.5; }
+    .hall{ width:100%; padding:6px 14px 0; gap:14px; }
+    .pair{ height:auto; flex-direction:column; flex-wrap:nowrap; }
+    .cab{ width:100%; flex:none; height:452px; }
+    .rankbox{ width:100%; flex:none; height:auto; }
+    .rankbox .rb-foot{ margin-top:8px; }
+    .slot, .pair-note{ width:100%; flex:none; height:110px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+
+<header>
+  <div class="brand">
+    <h1>班级游戏厅</h1>
+    <div class="en">ARCADE HALL<br>反应 · 思维 · 记忆</div>
+  </div>
+  <button id="rosterBtn">名单管理</button>
+</header>
+
+<div class="hall" id="hall"></div>
+
+<div class="foot-note">投入一枚专注 · 每局只需一两分钟</div>
+
+<div id="rosterLayer">
+  <div class="roster-box">
+    <h3>本班名单<span id="rosterCls"></span></h3>
+    <p class="tip">把本班名单贴进来，<b>小游戏里点自己的名字就会出现</b>。想让它对所有设备生效：点「下载 JSON」得到 <b id="rosterFile">roster.json</b>（七个班在同一个文件里），上传覆盖网站根目录的同名文件，任何设备打开本班链接都会自动读到。</p>
+    <textarea id="rosterInput" placeholder="一行一个名字，也可以从 Excel 或表格里复制一整列直接粘进来&#10;张三&#10;李四&#10;王五"></textarea>
+    <div class="roster-foot">
+      <span class="cnt" id="rosterCnt"></span>
+      <button class="danger" id="rosterClear">清空本班</button>
+      <button id="rosterDl">下载 JSON</button>
+      <button id="rosterClose">关闭</button>
+      <button class="primary" id="rosterSave">保存到本班</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SB_URL = 'https://ixnuxflxdthnismazwvd.supabase.co/rest/v1';
+const SB_KEY = 'sb_publishable_GZaeyxzqRbkPMy8QkV5qlA_hT8tHsWs';
+const SEASON = '2026-2027';   // 学年：九月新学期改这一处
+
+const GAMES = [
+  {
+    id: 'jiezhen', title: '四人解阵', en: 'PATH LINK', color: '#2ee6ff', crgb: '46,230,255',
+    tag: '空间思维', desc: '把同色两点一笔连通，六关从 5×5 长到 7×7。',
+    href: 'jiezhen.html', art: 'jz', rounds: 6
+  },
+  {
+    id: 'shandian', title: '数字闪电', en: 'NUMBER FLASH', color: '#ffd23f', crgb: '255,210,63',
+    tag: '反应力', desc: '从 1 开始依次点中每个数字，看谁的眼睛最快。',
+    href: 'shandian.html', art: 'sz', rounds: 3
+  },
+  {
+    id: 'decode', title: '箱体解码', en: 'CODE BREAK', color: '#ff3d9a', crgb: '255,61,154',
+    tag: '记忆力', desc: '看清一闪而过的符号串，再凭记忆逐位还原。',
+    href: '', art: 'dec', rounds: 5, soon: true
+  }
+];
+
+const CLASSES = ['三（1）','三（2）','四（1）','四（2）','五（1）','五（2）','六（1）'];
+const ROWS = 8;
+
+let cls = '';
+
+/* ---------- 预览画法 ---------- */
+function artHtml(kind){
+  if (kind === 'jz'){
+    const nodes = [[10,18,'#ff6ec7'],[88,18,'#ff6ec7'],[46,10,'#2ee6ff'],[46,88,'#2ee6ff'],[24,52,'#ffd23f'],[74,52,'#ffd23f']];
+    return `<div class="art"><div class="art-jz">
+      <svg viewBox="0 0 100 100">
+        <path d="M10 18 H88" fill="none" stroke="#ff6ec7" stroke-width="3.6" stroke-linecap="round" opacity=".9"/>
+        <path d="M46 10 V88" fill="none" stroke="#2ee6ff" stroke-width="3.6" stroke-linecap="round" opacity=".9"/>
+        <path d="M24 52 H74" fill="none" stroke="#ffd23f" stroke-width="3.6" stroke-linecap="round" opacity=".9"/>
+      </svg>
+      ${nodes.map(n => `<span class="node" style="left:${n[0]}%;top:${n[1]}%;background:${n[2]};color:${n[2]}"></span>`).join('')}
+    </div></div>`;
+  }
+  if (kind === 'sz'){
+    const nums = [1,5,9,13,2,6,10,14,3,7,11,15,4,8,12,16];
+    return `<div class="art"><div class="art-sz">
+      ${nums.map((n,i) => `<i class="${i < 9 ? 'hit' : ''}">${n}</i>`).join('')}
+    </div></div>`;
+  }
+  return `<div class="art"><div class="art-dec">
+      <div class="cells"><b class="ok">C</b><b class="ok">7</b><b>◆</b><b>9</b></div>
+      <div class="lamp"><s class="on"></s><s class="on"></s><s></s><s></s><s></s></div>
+    </div></div>`;
+}
+
+function cabHtml(g){
+  const soon = g.soon ? ' soon' : '';
+  const bulbs = Array.from({length: 11}, (_, i) =>
+    `<span class="bulb" style="animation-delay:${(i * 0.12).toFixed(2)}s"></span>`).join('');
+  return `<article class="cab${soon}" style="--c:${g.color};--crgb:${g.crgb}" data-id="${g.id}">
+    ${g.soon ? '<span class="soon-badge">施工中</span>' : ''}
+    <div class="marquee">
+      <div class="bulbs">${bulbs}</div>
+      <h2>${g.title}</h2>
+      <div class="en2">${g.en}</div>
+    </div>
+    <div class="screen">
+      ${artHtml(g.art)}
+      <div class="glare"></div><div class="scan"></div>
+    </div>
+    <div class="panel">
+      <div class="chips"><span class="chip">${g.tag}</span><span class="chip dim" data-best="${g.id}">最快 —</span></div>
+      <p class="desc">${g.desc}</p>
+      <div class="stats">
+        <span>关数 <b>${g.rounds}</b></span>
+        <span>${g.soon ? '即将上线' : '榜上 <b id="cnt-' + g.id + '">—</b> 人'}</span>
+      </div>
+      <button class="start" data-go="${g.id}">${g.soon ? '敬请期待' : '开始游戏'}</button>
+    </div>
+    <div class="coin"></div>
+  </article>`;
+}
+
+function rankHtml(g){
+  return `<aside class="rankbox" style="--c:${g.color};--crgb:${g.crgb}" data-rk="${g.id}">
+    <div class="rb-title"><b>${g.title}</b> 榜</div>
+    <div class="rb-sub" data-sub="${g.id}">${cls ? cls + ' 班' : '全部班级'}</div>
+    <div class="rb-cols"><span>名次</span><span>姓名</span><span>最好成绩</span></div>
+    <div class="rb-rows" data-rows="${g.id}"><div class="rb-empty">读取中…</div></div>
+    <div class="rb-foot"><span data-foot="${g.id}"></span><span>每人取最快一次</span></div>
+  </aside>`;
+}
+
+document.getElementById('hall').innerHTML = GAMES.map(g =>
+  `<div class="pair">${cabHtml(g)}${rankHtml(g)}</div>`
+).join('') + `<div class="pair empty">
+  <div class="slot">
+    <div class="slot-in">
+      <div class="slot-t">NEXT · 下一批机台</div>
+      <ul>
+        <li><b>反应灯</b> 变色的一瞬间按下去</li>
+        <li><b>记忆序列</b> 记住闪过的顺序</li>
+        <li><b>24 点</b> 四个数字凑出目标</li>
+      </ul>
+      <div class="slot-f">想先玩哪个，跟老师说一声</div>
+    </div>
+  </div>
+</div>`;
+
+/* ---------- 班级选择 ---------- */
+function paintCls(){
+  GAMES.forEach(g => {
+    const sub = document.querySelector('[data-sub="' + g.id + '"]');
+    if (sub) sub.textContent = cls ? cls + ' 班' : '全部班级';
+  });
+}
+// 班级专属链接：index.html?c=四（2），要在首次加载之前生效
+const qsCls = (new URLSearchParams(location.search).get('c') || '').trim();
+if (qsCls) cls = qsCls;
+
+paintCls();
+
+/* ---------- 进入游戏：自动带上同一个班级 ---------- */
+function gameUrl(g){
+  return g.href + (cls ? '?c=' + encodeURIComponent(cls) : '');
+}
+
+document.getElementById('hall').onclick = e => {
+  const row = e.target.closest('.rbrow');
+  if (row && row.dataset.go){ location.href = row.dataset.go; return; }
+  const b = e.target.closest('button[data-go]');
+  if (!b) return;
+  const g = GAMES.find(x => x.id === b.dataset.go);
+  if (!g || g.soon){
+    b.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}], {duration:320});
+    return;
+  }
+  location.href = gameUrl(g);
+};
+
+
+/* ---------- 名单管理：本班链接里维护本班名单，小游戏直接读取 ---------- */
+const NK = c => 'jz_names_' + (c || 'home');
+const readRoster = c => { try { const a = JSON.parse(localStorage.getItem(NK(c)) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const TSK = c => 'jz_names_ts_' + (c || 'home');
+const saveRoster = (c, a) => {
+  try {
+    localStorage.setItem(NK(c), JSON.stringify(a));
+    localStorage.setItem(TSK(c), String(Date.now()));
+  } catch (e) { }
+};
+const splitNames = t => String(t).split(/[\n,，、;；\t]+/).map(x => x.trim()).filter(Boolean).slice(0, 120);
+
+
+const rosterLayer = document.getElementById('rosterLayer');
+const rosterInput = document.getElementById('rosterInput');
+const rosterCnt = document.getElementById('rosterCnt');
+const rosterCls = document.getElementById('rosterCls');
+const rosterSave = document.getElementById('rosterSave');
+const rosterClearBtn = document.getElementById('rosterClear');
+let clearTimer = 0;
+
+function paintCnt(msg){
+  if (msg){ rosterCnt.innerHTML = msg; return; }
+  const n = splitNames(rosterInput.value).length;
+  rosterCnt.innerHTML = '当前名单 <b>' + n + '</b> 人';
+}
+
+function openRoster(){
+  rosterDirty = false;
+  rosterCls.textContent = cls ? cls + ' 班' : '';
+
+  rosterInput.value = cls ? readRoster(cls).join('\n') : '';
+  rosterInput.disabled = !cls;
+  rosterSave.disabled = !cls;
+  rosterClearBtn.disabled = !cls;
+  rosterInput.placeholder = cls
+    ? '一行一个名字，也可以从 Excel 或表格里复制一整列直接粘进来\n张三\n李四\n王五'
+    : '这个页面没有带班级参数。请从本班专属链接进入（例如 index.html?c=三（2））后再导入名单。';
+  paintCnt(cls ? '' : '未指定班级');
+  rosterLayer.classList.add('show');
+  if (cls) setTimeout(() => rosterInput.focus(), 60);
+  if (cls) syncRoster();
+}
+
+let rosterDirty = false;
+let rosterAll = {};
+
+function pickRoster(j, c){
+  if (Array.isArray(j)) return j;
+  return (j && (j[c] || (j.classes && j.classes[c]))) || [];
+}
+
+async function syncRoster(){
+  if (!cls) return;
+  try {
+    const r = await fetch('roster.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!Array.isArray(j) && j) rosterAll = j;         // 留住整份，下载时一起导出
+    const arr = pickRoster(j, cls).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+    if (!arr.length) return;
+    const localTs = Number(localStorage.getItem(TSK(cls))) || 0;
+    const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
+    if (localTs && srvTs && localTs > srvTs) return;   // 本机改过且更新，保留本机
+    try { localStorage.setItem(NK(cls), JSON.stringify(arr)); } catch (e) { }
+    if (rosterDirty) return;                           // 老师正在改，别覆盖
+    rosterInput.value = arr.join('\n');
+    paintCnt('已读取服务器上的名单 <b>' + arr.length + '</b> 人');
+  } catch (e) { }
+}
+
+document.getElementById('rosterBtn').onclick = openRoster;
+document.getElementById('rosterClose').onclick = () => rosterLayer.classList.remove('show');
+rosterLayer.onclick = e => { if (e.target === rosterLayer) rosterLayer.classList.remove('show'); };
+rosterInput.oninput = () => { rosterDirty = true; if (cls) paintCnt(); };
+rosterSave.onclick = () => {
+  if (!cls) return;
+  const arr = splitNames(rosterInput.value);
+  saveRoster(cls, arr);
+  rosterDirty = false;
+  rosterInput.value = arr.join('\n');
+  paintCnt('已保存 <b>' + arr.length + '</b> 人 · 点「下载 JSON」导出整份 roster.json 上传覆盖，所有设备都能读到');
+};
+document.getElementById('rosterDl').onclick = () => {
+  if (!cls) return;
+  const out = Object.assign({}, rosterAll);        // 服务器上的其他班一起带上
+  out[cls] = splitNames(rosterInput.value);
+  const blob = new Blob([JSON.stringify(out, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'roster.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  paintCnt('已下载 <b>roster.json</b>（' + Object.keys(out).length + ' 个班）· 上传覆盖网站根目录的同名文件');
+};
+
+rosterClearBtn.onclick = e => {
+  const b = e.currentTarget;
+  if (!cls) return;
+  if (!clearTimer){
+    b.textContent = '再点一次确认清空';
+    clearTimer = setTimeout(() => { clearTimer = 0; b.textContent = '清空本班'; }, 2600);
+    return;
+  }
+  clearTimeout(clearTimer); clearTimer = 0;
+  b.textContent = '清空本班';
+  saveRoster(cls, []);
+  rosterInput.value = '';
+  paintCnt('本班名单已清空');
+};
+
+/* ---------- 数据 ---------- */
+const fmt = ms => {
+  if (ms == null) return '—';
+  const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, t = Math.round(ms % 1000);
+  return (m ? m + '分' : '') + s + '秒' + String(t).padStart(3, '0') + '毫秒';
+};
+const fmtShort = ms => {
+  if (ms == null) return '—';
+  if (ms < 60000) return (ms / 1000).toFixed(3) + '秒';
+  return Math.floor(ms / 60000) + '分' + ((ms % 60000) / 1000).toFixed(3) + '秒';
+};
+const maskName = n => { const s = String(n || ''); return s.length <= 1 ? (s || '—') : s[0] + '＊'; };
+
+async function getJson(path){
+  const r = await fetch(SB_URL + path, { headers: { apikey: SB_KEY } });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+const LOADVER = {};
+async function loadGame(g){
+  const v = (LOADVER[g.id] = (LOADVER[g.id] || 0) + 1);
+  const rowsEl = document.querySelector('[data-rows="' + g.id + '"]');
+  const footEl = document.querySelector('[data-foot="' + g.id + '"]');
+  const bestEl = document.querySelector('[data-best="' + g.id + '"]');
+  const cntEl = document.getElementById('cnt-' + g.id);
+  if (g.soon){
+    rowsEl.innerHTML = '<div class="rb-empty">游戏还在开发中，上线后这里会出现第一批高手。</div>';
+    footEl.textContent = '';
+    return;
+  }
+  const q = '/leaderboard?select=player_name,class_code,total_ms&game=eq.' + g.id
+    + '&season=eq.' + encodeURIComponent(SEASON)
+    + (cls ? '&class_code=eq.' + encodeURIComponent(cls) : '')
+    + '&order=total_ms.asc&limit=' + ROWS;
+  try {
+    const rows = await getJson(q);
+    if (LOADVER[g.id] !== v) return;
+    if (!rows.length){
+      rowsEl.innerHTML = '<div class="rb-empty">' + (cls ? '本班还没有人上榜，去开个头吧。' : '暂时还没有成绩。') + '</div>';
+      if (bestEl) bestEl.textContent = cls ? '本班暂无成绩' : '暂无成绩';
+      if (cntEl) cntEl.textContent = '0';
+      footEl.textContent = '0 人上榜';
+      return;
+    }
+    rowsEl.innerHTML = rows.map((r, i) => `
+      <div class="rbrow rb-click" data-go="${gameUrl(g)}">
+        <span class="n${i < 3 ? ' top' : ''}">${i + 1}</span>
+        <span class="m">${maskName(r.player_name)}</span>
+        <span class="t">${fmt(r.total_ms)}</span>
+      </div>`).join('');
+    if (bestEl) bestEl.textContent = '最快 ' + maskName(rows[0].player_name) + ' ' + fmtShort(rows[0].total_ms);
+  } catch (e){
+    rowsEl.innerHTML = '<div class="rb-empty">榜单读取失败，检查一下网络。</div>';
+    footEl.textContent = '';
+  }
+  try {
+    const r = await fetch(SB_URL + '/leaderboard?select=player_name&game=eq.' + g.id
+      + '&season=eq.' + encodeURIComponent(SEASON)
+      + (cls ? '&class_code=eq.' + encodeURIComponent(cls) : '') + '&limit=0',
+      { headers: { apikey: SB_KEY, Prefer: 'count=exact' } });
+    const n = Number(((r.headers.get('content-range') || '').split('/')[1] || '0').trim());
+    if (cntEl && !isNaN(n)) cntEl.textContent = n;
+    if (footEl && !isNaN(n)) footEl.textContent = n + ' 人上榜';
+  } catch (e){ /* 忽略 */ }
+}
+
+function loadAll(){ GAMES.forEach(loadGame); }
+loadAll();
+
+</script>
+</body>
+</html>

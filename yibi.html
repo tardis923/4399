@@ -466,6 +466,7 @@ function genGraph(n, extra, cols, rows, rng) {
     if (Math.abs(pts[i].gc - pts[j].gc) > 1 || Math.abs(pts[i].gr - pts[j].gr) > 1) continue;
     const sameRow = pts[i].gr === pts[j].gr, sameCol = pts[i].gc === pts[j].gc;
     if (!sameRow && !sameCol) {
+      if (n === 4 && cols === 2 && rows === 2) continue;   // 入门关不连对角，四四方方最好懂
       const key = Math.min(pts[i].gr, pts[j].gr) + 'x' + Math.min(pts[i].gc, pts[j].gc);
       if (diagUsed.has(key)) continue;
       diagUsed.add(key);
@@ -498,17 +499,23 @@ function genGraph(n, extra, cols, rows, rng) {
   };
   let odd = oddSet();
 
+  // 只允许在"相邻格"之间连线：后面所有加边都从这个池子里挑，线条不会横跨整张图
+  const pool = pairs.slice();
+  const keyOf = (i, j) => i + '-' + j;
+
   const target = n - 1 + extra;
-  // 阶段 A：树本身常有多个奇点，先两两配对消掉
+  // 阶段 A：树本身常有多个奇点，先两两配对消掉（只用相邻边）
   let guardA = 0;
   while (odd.size > 2 && guardA++ < 300) {
     const list = [...odd];
     let done = false;
     for (let a = 0; a < list.length && !done; a++) for (let b = a + 1; b < list.length && !done; b++) {
       const i = list[a], j = list[b];
-      if (has.has(i + '-' + j)) continue;
-      edges.push([i, j]); has.add(i + '-' + j);
-      deg[i]++; deg[j]++;
+      const cand = pool.filter(([x, y]) => ((x === i && y === j) || (x === j && y === i)) && !has.has(keyOf(x, y)));
+      if (!cand.length) continue;
+      const [x, y] = cand[0];
+      edges.push([x, y]); has.add(keyOf(x, y));
+      deg[x]++; deg[y]++;
       odd = oddSet();
       done = true;
     }
@@ -517,16 +524,16 @@ function genGraph(n, extra, cols, rows, rng) {
   // 阶段 B：继续加边，奇点始终保持 0 或 2 个（一定能一笔画完）
   let guard = 0;
   while (edges.length < target && guard++ < 600) {
-    const cands = [];
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      if (has.has(i + '-' + j)) continue;
+    const cands = pool.filter(([i, j]) => {
+      if (has.has(keyOf(i, j))) return false;
       const oi = odd.has(i), oj = odd.has(j);
-      if (odd.size === 0) cands.push([i, j]);
-      else if (odd.size === 2 && ((oi && oj) || (oi !== oj))) cands.push([i, j]);
-    }
+      if (odd.size === 0) return true;
+      if (odd.size === 2) return (oi && oj) || (oi !== oj);
+      return false;
+    });
     if (!cands.length) break;
     const pick = cands[Math.floor(rng() * cands.length)];
-    edges.push(pick); has.add(pick[0] + '-' + pick[1]);
+    edges.push(pick); has.add(keyOf(pick[0], pick[1]));
     deg[pick[0]]++; deg[pick[1]]++;
     odd = oddSet();
   }
@@ -649,17 +656,76 @@ function fitBoard(p) {
   p.timeEl.style.fontSize = Math.round(Math.min(62, Math.max(26, side / 7.2))) + 'px';
 }
 
+// 把"贴在别人线条上的点"推开，免得几个点连成一条直线、看不清谁连谁
+function deCollide(pts, edges, minGap) {
+  minGap = minGap || 7.6;
+  const clamp = v => Math.max(9, Math.min(91, v));
+  const farFromAll = (k, x, y) => pts.every((q, m) => m === k || Math.hypot(q.x - x, q.y - y) > 13);
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (let k = 0; k < pts.length; k++) {
+      for (let e = 0; e < edges.length; e++) {
+        const [i, j] = edges[e];
+        if (k === i || k === j) continue;
+        const A = pts[i], B = pts[j], K = pts[k];
+        const dx = B.x - A.x, dy = B.y - A.y;
+        const L2 = dx * dx + dy * dy;
+        if (L2 < 4) continue;
+        const t = ((K.x - A.x) * dx + (K.y - A.y) * dy) / L2;
+        if (t < 0.14 || t > 0.86) continue;       // 只处理落在边中段附近的点
+        const px = A.x + dx * t, py = A.y + dy * t;
+        const d = Math.hypot(K.x - px, K.y - py);
+        if (d >= minGap) continue;
+        const len = Math.sqrt(L2);
+        const nx = -dy / len, ny = dx / len;
+        const sgn = ((K.x - px) * nx + (K.y - py) * ny) >= 0 ? 1 : -1;
+        const need = minGap + 1 - d;
+        let done = false;
+        for (const dir of [sgn, -sgn]) {
+          const tx = clamp(K.x + nx * need * dir), ty = clamp(K.y + ny * need * dir);
+          if (farFromAll(k, tx, ty)) { K.x = tx; K.y = ty; done = true; moved = true; break; }
+        }
+        if (!done) { K.x = clamp(K.x + nx * need * sgn); K.y = clamp(K.y + ny * need * sgn); moved = true; }
+      }
+    }
+    if (!moved) break;
+  }
+  return pts;
+}
+
+// 一张图里"点贴在别人的线中段"的最小距离（越小越容易看错）
+function worstCollide(pts, edges) {
+  let minD = 999;
+  for (const [i, j] of edges) {
+    const A = pts[i], B = pts[j];
+    const dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy;
+    if (L2 < 4) continue;
+    for (let k = 0; k < pts.length; k++) {
+      if (k === i || k === j) continue;
+      const t = ((pts[k].x - A.x) * dx + (pts[k].y - A.y) * dy) / L2;
+      if (t < 0.14 || t > 0.86) continue;
+      const d = Math.hypot(pts[k].x - (A.x + dx * t), pts[k].y - (A.y + dy * t));
+      if (d < minD) minD = d;
+    }
+  }
+  return minD;
+}
+
 // 生成一张图（每关一张，四人共用同一张，比赛才公平）
 function makeGraph(cfg, rng) {
   const want = cfg.n - 1 + cfg.extra;
-  let g = null;
-  for (let k = 0; k < 60; k++) {
-    const r = cfg.mode === 'fixed' ? mulberry32(cfg.seed) : rng;
-    g = genGraph(cfg.n, cfg.extra, cfg.cols, cfg.rows, r);
-    if (g.edges.length >= want - 1) break;
+  let best = null, bestScore = -1;
+  for (let t = 0; t < 26; t++) {
+    const r = cfg.mode === 'fixed' ? mulberry32(cfg.seed + t * 7919) : rng;
+    const g = genGraph(cfg.n, cfg.extra, cfg.cols, cfg.rows, r);
+    if (g.edges.length < want - 1) continue;
+    fitPts(g.pts);
+    deCollide(g.pts, g.edges);
+    const score = worstCollide(g.pts, g.edges);
+    if (score >= 7.5) return g;                 // 干净了就用这张
+    if (score > bestScore) { bestScore = score; best = g; }
   }
-  fitPts(g.pts);
-  return g;
+  return best;
 }
 function genLevelSet() {
   return LEVELS.map(cfg => makeGraph(cfg, Math.random));

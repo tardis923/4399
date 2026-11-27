@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>箱体解码 · 记住密码 · 开到保险箱</title>
+<style>
+  :root{
+    --bg:#0d1020; --panel:#171c33; --panel2:#1e2440; --line:#2b3358;
+    --txt:#e8ecff; --dim:#8b93b8; --accent:#6ea8ff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:radial-gradient(1200px 700px at 50% -10%, #1b2450, #0d1020 60%);
+    color:var(--txt); font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    overflow:hidden; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    touch-action:manipulation; overscroll-behavior:none;
+  }
+  #app{height:100%; display:flex; flex-direction:column; padding:4px 12px 1px;}
+  header{flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:0 4px 4px;}
+  button{
+    font-family:inherit; font-size:16px; font-weight:700; color:#fff; cursor:pointer;
+    background:linear-gradient(180deg,#3b4e80,#2a3760); border:1px solid #4b5f96;
+    padding:9px 18px; border-radius:12px; touch-action:none;
+  }
+  button:disabled{opacity:.45; cursor:default;}
+  button.primary{background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border-color:#6ea8ff;}
+  button.ghost{padding:7px 13px; font-size:14px; background:linear-gradient(180deg,#2b3358,#1d2340); border-color:#3f4a78;}
+  button.warn{background:linear-gradient(180deg,#a33f3f,#7c2a2a); border-color:#e07474;}
+  .title{display:flex; align-items:baseline; gap:12px;}
+  .title h1{margin:0; font-size:26px; letter-spacing:2px; font-weight:800;}
+  .title h1 small{font-size:14px; font-weight:600; color:var(--dim); letter-spacing:1px;}
+  .ctrl{display:flex; align-items:center; gap:10px; margin-left:auto;}
+  #status{font-size:15px; color:var(--dim); min-width:180px; text-align:right;}
+
+  #boards{flex:1; display:grid; grid-template-columns:repeat(4,1fr); gap:12px; min-height:0;}
+  .panel{
+    background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+    border-radius:18px; padding:7px 10px 3px; display:flex; flex-direction:column; min-height:0; min-width:0;
+    position:relative; overflow:hidden;
+  }
+  .boardwrap{flex:1; display:flex; align-items:flex-end; justify-content:center; min-height:0; position:relative;}
+
+  .stage{
+    position:absolute; left:0; right:0; top:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:clamp(4px,1vh,10px); pointer-events:none; z-index:0;
+    padding:clamp(4px,1.1vh,12px) 2px 4px; overflow:hidden;
+  }
+  .slots{display:flex; align-items:center; justify-content:center; gap:clamp(4px,.9vh,9px); pointer-events:auto;}
+  .slot{
+    width:clamp(30px,5vh,48px); height:clamp(40px,6.6vh,66px); border-radius:11px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:clamp(19px,3.2vh,32px); font-weight:900; line-height:1;
+    background:#0f1428; border:1px solid #39456f; color:#5d6b99;
+    transition:color .15s, background .15s, border-color .15s;
+  }
+  .slot.rev{ color:#ffe7a3; border-color:#ffd16699; background:#241f14; }
+  .slot.in{ color:#8ff0ff; border-color:#7fe6ffaa; background:#0f2b36; }
+  .slot.hit{ color:#7dffb0; border-color:#5ce08a; background:#12301f; }
+  .prog{display:flex; gap:5px; width:100%; max-width:320px; padding:0 2px;}
+  .seg{
+    flex:1 1 0; height:clamp(14px,2.2vh,22px); border-radius:8px; background:#232a49; border:1px solid #39426e;
+    display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#626b93;
+  }
+  .seg.done{background:linear-gradient(180deg,#43c982,#268a56); border-color:#5ce08a; color:#eafff1;}
+  .seg.now{background:linear-gradient(180deg,#ffe07a,#e2ab2c); border-color:#fff0b8; color:#3a2a00; box-shadow:0 0 16px #ffd16666;}
+  .info-row{display:flex; align-items:center; justify-content:center; gap:14px; white-space:nowrap;}
+  .round-label{font-size:16px; font-weight:800; color:#9fb4ff;}
+  .left-nums{font-size:16px; font-weight:800; color:#8fd8ad;}
+  .left-nums b{font-size:21px; color:#ffd166;}
+  .time{
+    font-variant-numeric:tabular-nums; font-size:clamp(30px,5.6vh,64px); font-weight:900;
+    color:#cfe0ff; letter-spacing:2px; line-height:1; text-shadow:0 4px 18px #0008;
+  }
+  .time.small{font-size:clamp(20px,3vh,32px); color:#ffe7a3;}
+  .stage-tip{font-size:13px; color:#6b749b; letter-spacing:1px; text-align:center; line-height:1.45;}
+
+  .keys{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:6px;
+    border-radius:14px; background:#0f1428; border:1px solid #2f3a63; z-index:2; transition:filter .25s;
+    box-shadow:0 6px 18px #0007;
+  }
+  .keys.hide-layout{ filter:blur(9px) saturate(.4) brightness(.4); }
+  .key{
+    border-radius:12px; font-weight:900; color:#dfe8ff; padding:0; line-height:1;
+    background:linear-gradient(180deg,#2b3358,#1e2440); border:1px solid #39456f;
+    display:flex; align-items:center; justify-content:center; font-family:inherit;
+  }
+  .key.zero{ grid-column:2; }
+  .key.odd{ color:#9aa4cc; background:linear-gradient(180deg,#252c4c,#1a2039); }
+  .key:active{ background:linear-gradient(180deg,#3d4a7d,#2a3559); }
+  .key.hit{ background:linear-gradient(180deg,#1c4030,#13291f); border-color:#3d7d5b; color:#8fe0b0; }
+  .key.bad{ background:linear-gradient(180deg,#5b2028,#3d161c); border-color:#c0525e; color:#ffd0d5; animation:shake .3s ease; }
+
+  .dials{ display:none; gap:clamp(6px,1.4vh,14px); align-items:stretch; justify-content:center; z-index:2; }
+  .dial{ display:flex; flex-direction:column; align-items:stretch; gap:8px; flex:1 1 0; max-width:34%; justify-content:center; }
+  .dial .val{
+    flex:2.1 1 0; font-size:clamp(26px,5vh,54px); font-weight:900; color:#8ff0ff; text-align:center;
+    background:#0f1428; border:1px solid #39456f; border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+    font-variant-numeric:tabular-nums;
+  }
+  .dial .val.on{ color:#7dffb0; border-color:#5ce08a; box-shadow:0 0 16px #5ce08a44; }
+  .dial button{ flex:.65 1 0; font-size:clamp(15px,2.2vh,24px); padding:0; border-radius:10px; }
+
+  .cover{
+    position:absolute; left:50%; transform:translateX(-50%); bottom:0;
+    display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:4;
+  }
+  .ready-btn{
+    pointer-events:auto; font-size:30px; font-weight:800; letter-spacing:3px;
+    padding:16px 44px; border-radius:18px;
+    background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border:1px solid #6ea8ff;
+    box-shadow:0 10px 28px #000a;
+  }
+  .ready-btn.on{ background:linear-gradient(180deg,#2f9c64,#1e6f47); border-color:#5ce08a; color:#dcffe9; box-shadow:0 0 18px #5ce08a55; }
+  .count{
+    display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    font-size:132px; font-weight:800; line-height:1; color:#ffd166; text-shadow:0 6px 26px #0009;
+  }
+  .count.show{ display:block; }
+  .stage.cd .slots, .stage.cd .prog, .stage.cd .info-row, .stage.cd .time, .stage.cd .stage-tip, .stage.cd .namerow{ display:none; }
+  .stage.done .slots, .stage.done .prog, .stage.done .info-row, .stage.done .stage-tip, .stage.done .namerow{ display:none; }
+  .stage.done .time{ display:none; }
+  .stage.done{ justify-content:center; }
+  .keys.dim{ opacity:.24; filter:saturate(.3) brightness(.75); }
+  .badge{
+    position:absolute; left:50%; bottom:10px; transform:translateX(-50%) scale(.92);
+    display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 18px; border-radius:16px;
+    background:linear-gradient(180deg,#2f3d6e,#222c52); color:#eaf1ff; border:1px solid #5f72ad;
+    box-shadow:0 10px 30px #0007; opacity:0; transition:opacity .25s, transform .25s;
+    min-width:72%; max-width:96%; text-align:center;
+  }
+  .badge.show{ opacity:1; transform:translateX(-50%) scale(1); }
+  .badge .b1{ font-size:clamp(26px,4vh,40px); font-weight:800; letter-spacing:2px; color:#ffe7a3; }
+  .badge .b2{ font-size:clamp(18px,2.6vh,26px); font-weight:700; color:#cfe0ff; font-variant-numeric:tabular-nums; }
+  .badge .b3{ font-size:14px; font-weight:600; color:#9fb4ff; line-height:1.4; }
+  .stage.done .badge{ position:static; opacity:1; transform:none; }
+  .flash{ animation:flash .5s ease; }
+  @keyframes flash{ 0%{box-shadow:0 0 0 0 #5ce08a00;} 30%{box-shadow:0 0 0 4px #5ce08a55;} 100%{box-shadow:0 0 0 0 #5ce08a00;} }
+  @keyframes shake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 50%{transform:translateX(4px)} 75%{transform:translateX(-3px)} }
+
+  .namerow{ width:100%; display:flex; justify-content:center; pointer-events:auto; }
+  .namerow .name-slot{
+    font-size:clamp(15px,1.9vh,20px); padding:8px 20px; border-radius:14px;
+    border:1px dashed #ffd166; color:#ffd166; background:#1a2140d9;
+  }
+  .name-slot{
+    font-family:inherit; background:transparent; border:1px dashed #4d5b8f; color:#9fb4ff;
+    font-size:15px; font-weight:800; letter-spacing:1px; padding:3px 12px; border-radius:10px;
+    max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .name-slot.sel{ border:1px solid #5ce08a; background:#173627; color:#dcffe9; }
+  .namepop{
+    position:absolute; left:6px; right:6px; bottom:4px; height:62%; z-index:7; display:none;
+    flex-direction:column; padding:8px 8px 6px; border-radius:14px;
+    background:linear-gradient(180deg,#1f2747,#161b2f); border:1px solid #3f4d80;
+    box-shadow:0 14px 40px #000b;
+  }
+  .namepop.show{ display:flex; }
+  .namepop-head{ display:flex; align-items:center; justify-content:space-between; padding:0 2px 6px; }
+  .namepop-head span{ font-size:var(--np-head,16px); color:#b9c6f5; font-weight:800; letter-spacing:1px; }
+  .namepop-head button{ font-size:var(--np-btn,14px); padding:4px 10px; border-radius:8px; }
+  .namepop-list{
+    flex:1; min-height:0; overflow-y:auto; display:grid; gap:var(--np-gap,6px); align-content:start;
+    grid-template-columns:repeat(auto-fill,minmax(var(--np-col,96px),1fr));
+    grid-auto-rows:var(--np-row,42px); touch-action:pan-y;
+  }
+  .namepop-list button{
+    font-size:var(--np-font,18px); font-weight:700; color:#eef3ff; letter-spacing:1px;
+    padding:0 4px; border-radius:9px; background:#2b3560; border:1px solid #46528a;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .namepop-list button.sel{ background:#173627; border-color:#5ce08a; color:#dcffe9; }
+  .namepop-list button.taken{ opacity:.3; }
+  .namepop-empty{ font-size:var(--np-btn,15px); color:#8790b8; padding:10px 4px; line-height:1.7; grid-column:1/-1; }
+  .namepop-pager{ flex:0 0 auto; display:flex; align-items:center; justify-content:center; gap:6px; padding-top:6px; }
+  .namepop-pager button{ font-size:var(--np-btn,15px); font-weight:700; padding:4px 10px; border-radius:9px; background:#242d4f; border:1px solid #46528a; color:#dbe4ff; }
+  .namepop-pager button:disabled{ opacity:.32; }
+  .namepop-pager span{ font-size:var(--np-btn,14px); color:#9fb4ff; font-weight:700; min-width:58px; text-align:center; }
+  .namepop-own{ flex:0 0 auto; display:flex; gap:6px; margin-top:5px; }
+  .namepop-own input{
+    flex:1; min-width:0; font-family:inherit; font-size:var(--np-btn,15px); padding:5px 8px; border-radius:9px;
+    background:#10152a; border:1px solid #3f4d80; color:#e8ecff;
+  }
+  .namepop-own button{ font-size:var(--np-btn,15px); padding:5px 10px; border-radius:9px; }
+
+  .rank-list{ display:flex; flex-direction:column; gap:6px; overflow-y:auto; min-height:0; flex:1 1 auto; touch-action:pan-y; }
+  .rank-head{
+    display:grid; grid-template-columns:46px 1fr 96px 66px 64px 146px 158px; align-items:center; gap:8px;
+    padding:2px 12px 4px; font-size:13px; color:#7d86ac; letter-spacing:1px;
+    border-bottom:1px solid #2a3358; margin-bottom:2px;
+  }
+  .rank-head div:nth-child(3), .rank-head div:nth-child(4), .rank-head div:nth-child(5){ text-align:center; }
+  .rank-head div:nth-child(6), .rank-head div:nth-child(7){ text-align:right; }
+  .rank-row{
+    display:grid; grid-template-columns:46px 1fr 96px 66px 64px 146px 158px; align-items:center; gap:8px;
+    padding:9px 12px; border-radius:12px; background:#1a2140; border:1px solid #2a3358; font-size:18px;
+  }
+  .rank-no{ font-size:19px; font-weight:800; color:#8b93b8; text-align:center; }
+  .rank-no.top0{ color:#ffd166; } .rank-no.top1{ color:#d8e2ff; } .rank-no.top2{ color:#ffb26b; }
+  .rank-name{ font-weight:800; color:#eaf1ff; overflow:hidden; white-space:nowrap; display:flex; align-items:center; gap:8px; }
+  .rank-name .nm{ overflow:hidden; text-overflow:ellipsis; }
+  .taunt{ flex:0 0 auto; font-size:14px; font-weight:700; padding:2px 8px; border-radius:8px; letter-spacing:.5px; }
+  .taunt.lose{ color:#ff9aa2; background:#ff6b6b1f; border:1px solid #ff6b6b55; }
+  .taunt.win{ color:#ffd166; background:#ffd16622; border:1px solid #ffd16666; }
+  .rank-time{ font-variant-numeric:tabular-nums; font-weight:800; color:#9fd8ff; text-align:right; }
+  .rank-class{ font-size:15px; color:#8b93b8; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank-clear{ font-size:15px; color:#8b93b8; text-align:center; }
+  .rank-runs{ font-size:15px; color:#8b93b8; text-align:center; font-variant-numeric:tabular-nums; }
+  .rank-date{ font-size:14px; color:#8b93b8; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .rank-empty{ padding:40px 10px; text-align:center; font-size:17px; color:#6f78a0; }
+  .rank-tabs{ display:flex; gap:10px; flex-wrap:wrap; }
+  .rank-tabs button{ font-size:15px; padding:7px 16px; border-radius:10px; }
+  .rank-tabs button.on{ background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border-color:#6ea8ff; }
+  .rank-tabs button.empty{ opacity:.45; border-style:dashed; }
+  .rank-pager{ display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; }
+  .rank-pager button{ min-width:44px; height:38px; padding:0 12px; font-size:15px; border-radius:10px; }
+  .rank-pager button.on{ background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border-color:#6ea8ff; color:#fff; font-weight:800; }
+  .rank-pager button[disabled]{ opacity:.35; }
+  .rank-pager .dots{ color:#6f78a0; font-size:15px; padding:0 2px; }
+  .rank-pager .pinfo{ font-size:14px; color:#8b93b8; margin-right:4px; }
+
+  #boardLayer{ position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; background:rgba(6,8,18,.95); }
+  #boardLayer.show{ display:flex; }
+  .board-box{
+    display:flex; flex-direction:column; gap:12px; width:min(1060px,94vw); max-height:88vh;
+    padding:18px 22px 16px; border-radius:22px; background:linear-gradient(180deg,#1c2549,#141a30);
+    border:1px solid #3f4d80; box-shadow:0 26px 70px #000c;
+  }
+  .board-box h3{ margin:0; font-size:24px; letter-spacing:3px; color:#dfe8ff; }
+  .board-foot{ display:flex; align-items:center; gap:10px; }
+  .board-foot span{ flex:1; font-size:13px; color:#6f78a0; line-height:1.5; }
+
+  @media (max-width:1600px){
+    .title h1{ font-size:22px; }
+    #status{ font-size:13px; min-width:140px; }
+    .rank-row, .rank-head{ grid-template-columns:40px 1fr 80px 58px 52px 130px 138px; font-size:16px; }
+  }
+  @media (max-width:1200px){
+    #boards{ grid-template-columns:repeat(2,1fr); }
+    .rank-row, .rank-head{ grid-template-columns:32px 1fr 70px 50px 46px 110px 118px; font-size:14px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="btnFull" class="ghost">全屏</button>
+    <button id="btnNext" class="ghost">换一组</button>
+    <button id="btnRank" class="ghost">排行榜</button>
+    <div class="title"><h1>箱体解码 <small>5 关 · 记住密码，把箱子打开<span id="classTag"></span></small></h1></div>
+    <div class="ctrl"><span id="status">先选姓名，再按格子上的「开始」</span></div>
+  </header>
+  <main id="boards"></main>
+</div>
+
+<div id="boardLayer">
+  <div class="board-box">
+    <h3>排行榜 · 全部名次</h3>
+    <div class="rank-tabs" id="rankTabs">
+      <button data-tab="all" class="on">全部班级</button>
+    </div>
+    <div class="rank-head">
+      <div>名次</div><div>姓名</div><div>班级</div><div>通关关数</div><div>通关次数</div><div>最好成绩</div><div>通关日期</div>
+    </div>
+    <div class="rank-list" id="rankList"></div>
+    <div class="rank-pager" id="rankPager"></div>
+    <div class="board-foot">
+      <span id="rankNote"></span>
+      <button id="rankRefresh" class="ghost">刷新</button>
+      <button id="rankClose" class="primary">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ======================= 基础 =======================
+const ROUNDS = [
+  { n:3, show:0,    keys:10, mode:'key',  tip:'密码常显 · 照顺序点数字' },
+  { n:4, show:3000, keys:10, mode:'key',  tip:'记住密码，3 秒后隐藏' },
+  { n:4, show:1200, keys:10, mode:'key',  tip:'一闪而过 · 看准再点' },
+  { n:5, show:1000, keys:12, mode:'key',  tip:'键盘混了假键，别点错' },
+  { n:3, show:1500, keys:0,  mode:'dial', tip:'三个旋钮 · 拨到密码的档位' }
+];
+const PLAYER_NAMES = ['玩家 1', '玩家 2', '玩家 3', '玩家 4'];
+// 学年：九月新学期改这里一个字符串即可
+const SEASON = '2026-2027';
+const CLASS_CODE = (new URLSearchParams(location.search).get('c') || '').trim();
+
+const app = {
+  started: false, t0: 0, raf: 0,
+  phase: 'ready',      // ready → countdown → play
+  cdTimer: 0,
+  sessionId: '',
+  players: [],
+};
+
+const boardsEl = document.getElementById('boards');
+const statusEl = document.getElementById('status');
+const btnFull = document.getElementById('btnFull');
+const btnNext = document.getElementById('btnNext');
+
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const TEACHER_NAME = '赵老师';
+// 每刷新一次页面，句子换一条
+const TAUNT_ROUND = (() => {
+  try {
+    const k = 'jz_taunt_round';
+    const n = (Number(sessionStorage.getItem(k)) || 0) + 1;
+    sessionStorage.setItem(k, n);
+    return n;
+  } catch (e) { return Math.floor(Date.now() / 1000); }
+})();
+const TAUNT_LOSE = [
+  '别得意，我会把我失去的夺回来！',
+  '我还没热身，等着瞧吧！',
+  '什么！居然有人超过我？！',
+  '我还没有发挥全部实力~'
+];
+const TAUNT_WIN = ['还是老师稳', '第一名，无可争议', '同学们，学着点', '宝刀未老', '这榜我先霸着', '同学们，努努力呀'];
+function teacherTag(name, rank) {
+  if (String(name || '').trim() !== TEACHER_NAME) return '';
+  const list = rank === 1 ? TAUNT_WIN : TAUNT_LOSE;
+  const text = list[(TAUNT_ROUND + rank) % list.length];
+  return '<span class="taunt ' + (rank === 1 ? 'win' : 'lose') + '">' + text + '</span>';
+}
+function fmt(ms) {
+  const t = Math.max(0, ms) / 1000;
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return String(m).padStart(2, '0') + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+function fmtPrecise(ms) {
+  const t = Math.max(0, Math.round(ms));
+  const m = Math.floor(t / 60000);
+  const s = Math.floor((t % 60000) / 1000);
+  const q = t % 1000;
+  return m + '分' + s + '秒' + String(q).padStart(3, '0') + '毫秒';
+}
+function dateFull(s) {
+  const d = new Date(s);
+  if (isNaN(d)) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+// ======================= 面板 =======================
+function makePlayer(i) {
+  const panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.innerHTML = `
+    <div class="boardwrap">
+      <div class="stage">
+        <div class="slots"></div>
+        <div class="prog">${ROUNDS.map((_, k) => `<div class="seg"><span>${k + 1}</span></div>`).join('')}</div>
+        <div class="info-row">
+          <div class="round-label">第 1/5 关</div>
+          <div class="left-nums">剩 <b>3</b> 位</div>
+        </div>
+        <div class="time">00:00.0</div>
+        <div class="stage-tip">密码常显 · 照顺序点数字</div>
+        <div class="badge"></div>
+        <div class="namerow"><button class="pname name-slot">＋ 选姓名</button></div>
+        <div class="count"></div>
+      </div>
+      <div class="keys"></div>
+      <div class="dials"></div>
+      <div class="cover"><button class="ready-btn">开始</button></div>
+      <div class="namepop">
+        <div class="namepop-head"><span>点自己的名字</span><button class="ghost namepop-x">关闭</button></div>
+        <div class="namepop-list"></div>
+        <div class="namepop-pager">
+          <button class="pg-prev">上一页</button>
+          <span class="pg-info">第 1 / 1 页</span>
+          <button class="pg-next">下一页</button>
+        </div>
+        <div class="namepop-own"><input placeholder="没有我的名字？在这里打" maxlength="12"><button>确定</button></div>
+      </div>
+    </div>`;
+  boardsEl.appendChild(panel);
+
+  const p = {
+    i, panel,
+    stage: panel.querySelector('.stage'),
+    slotsEl: panel.querySelector('.slots'),
+    keysEl: panel.querySelector('.keys'),
+    dialsEl: panel.querySelector('.dials'),
+    cover: panel.querySelector('.cover'),
+    readyBtn: panel.querySelector('.ready-btn'),
+    countEl: panel.querySelector('.count'),
+    segs: [...panel.querySelectorAll('.seg')],
+    timeEl: panel.querySelector('.time'),
+    roundEl: panel.querySelector('.round-label'),
+    leftEl: panel.querySelector('.left-nums'),
+    tipEl: panel.querySelector('.stage-tip'),
+    badge: panel.querySelector('.badge'),
+    nameSlot: panel.querySelector('.name-slot'),
+    namePop: panel.querySelector('.namepop'),
+    namePage: 0,
+    pageSize: 20,
+    playerName: '',
+    size: 300,
+    round: 0,
+    code: [],          // 目标密码
+    input: [],         // 已输入
+    revealed: true,    // 密码是否可见
+    dialVals: [],
+    miss: 0,           // 本局总错
+    badInRound: 0,     // 本关错次数（用于自动重看）
+    laps: [],
+    showTimer: 0,
+    ready: false,
+    finished: false, finishTime: 0, rank: 0,
+  };
+
+  p.nameSlot.addEventListener('click', () => {
+    if (app.phase !== 'ready') return;
+    openNamePop(p);
+  });
+  p.namePop.querySelector('.namepop-x').addEventListener('click', () => closeNamePop(p));
+  const ownInp = p.namePop.querySelector('.namepop-own input');
+  const ownOk = p.namePop.querySelector('.namepop-own button');
+  const commitOwn = () => { const v = ownInp.value.trim(); if (v) setPlayerName(p, v); };
+  ownOk.addEventListener('click', commitOwn);
+  ownInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commitOwn(); } });
+  p.namePop.querySelector('.pg-prev').addEventListener('click', () => turnNamePage(p, -1));
+  p.namePop.querySelector('.pg-next').addEventListener('click', () => turnNamePage(p, 1));
+  p.readyBtn.addEventListener('click', () => setReady(p));
+
+  new ResizeObserver(() => fitBoard(p)).observe(panel.querySelector('.boardwrap'));
+  app.players.push(p);
+  return p;
+}
+
+// 键盘区占满面板宽度，纵向尽量吃掉剩余空间；上方留给密码区与计时
+function fitBoard(p) {
+  const wrap = p.panel.querySelector('.boardwrap');
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const ref = Math.max(140, Math.min(w, h) - 4);
+  p.size = ref;
+  const isDial = ROUNDS[p.round].mode === 'dial';
+  const kw = Math.max(160, Math.min(w, 620));
+  const kh = isDial
+    ? Math.min(Math.max(260, h - 330), kw * 0.92)
+    : Math.min(Math.max(260, h - 290), kw * 1.16);
+  const boxEl = isDial ? p.dialsEl : p.keysEl;
+  boxEl.style.width = kw + 'px';
+  boxEl.style.height = kh + 'px';
+  if (!isDial) {
+    boxEl.style.gridTemplateRows = 'repeat(4,1fr)';
+    const fs = Math.round(Math.min(kw / 3, kh / 4) * 0.44);
+    p.keysEl.querySelectorAll('.key').forEach(k => { k.style.fontSize = fs + 'px'; });
+  }
+  p.cover.style.width = kw + 'px';
+  p.cover.style.height = kh + 'px';
+  p.stage.style.height = Math.max(0, h - kh) + 'px';
+  p.timeEl.style.fontSize = Math.round(Math.min(64, Math.max(26, ref / 7))) + 'px';
+  p.stage.classList.toggle('tight', (h - kh) < 300);
+  drawSlots(p);
+}
+
+function rndDigit() { return Math.floor(Math.random() * 10); }
+
+function loadRound(p, round) {
+  const cfg = ROUNDS[round];
+  p.round = round;
+  p.badInRound = 0;
+  p.input = [];
+  p.revealed = true;
+  p.code = Array.from({ length: cfg.n }, () => rndDigit());
+  p.badge.classList.remove('show');
+  p.stage.classList.remove('done');
+  p.keysEl.classList.remove('dim');
+  if (p.showTimer) { clearTimeout(p.showTimer); p.showTimer = 0; }
+
+  // 键盘 / 旋钮
+  p.keysEl.innerHTML = '';
+  p.dialsEl.innerHTML = '';
+  if (cfg.mode === 'key') {
+    const list = cfg.keys === 12
+      ? ['1','2','3','4','5','6','7','8','9','0','O','I']
+      : ['1','2','3','4','5','6','7','8','9','0'];
+    const frag = document.createDocumentFragment();
+    list.forEach(ch => {
+      const b = document.createElement('button');
+      b.className = 'key' + (ch === '0' && cfg.keys === 10 ? ' zero' : '') + (/[OI]/.test(ch) ? ' odd' : '');
+      b.type = 'button';
+      b.textContent = ch;
+      b.addEventListener('pointerdown', e => { e.preventDefault(); tapKey(p, ch, b); });
+      frag.appendChild(b);
+    });
+    p.keysEl.appendChild(frag);
+    p.keysEl.style.display = 'grid';
+    p.dialsEl.style.display = 'none';
+  } else {
+    p.dialVals = p.code.map(t => { let v = rndDigit(); if (v === t) v = (t + 3) % 10; return v; });
+    p.code.forEach((t, k) => {
+      const d = document.createElement('div');
+      d.className = 'dial';
+      d.innerHTML = `<button class="dial-up" type="button">▲</button>
+        <div class="val">${p.dialVals[k]}</div>
+        <button class="dial-down" type="button">▼</button>`;
+      d.querySelector('.dial-up').addEventListener('pointerdown', e => { e.preventDefault(); turnDial(p, k, +1); });
+      d.querySelector('.dial-down').addEventListener('pointerdown', e => { e.preventDefault(); turnDial(p, k, -1); });
+      p.dialsEl.appendChild(d);
+    });
+    p.keysEl.style.display = 'none';
+    p.dialsEl.style.display = 'flex';
+    paintDials(p);
+  }
+
+  p.roundEl.textContent = `第 ${round + 1}/${ROUNDS.length} 关`;
+  p.segs.forEach((d, k) => { d.className = 'seg' + (k < round ? ' done' : k === round ? ' now' : ''); });
+  p.tipEl.textContent = cfg.tip;
+  drawSlots(p);
+  fitBoard(p);
+
+  // 密码只露规定时间，之后就靠记忆
+  if (cfg.show > 0) {
+    p.showTimer = setTimeout(() => {
+      p.revealed = false;
+      drawSlots(p);
+      if (app.phase === 'play') p.tipEl.textContent = '照着记忆输 · 错了从头来';
+    }, cfg.show);
+  }
+}
+
+// 密码槽：可见时显示目标数字，输进去变青色；准备阶段一律用圆点，别让孩子提前看到
+function drawSlots(p) {
+  const cfg = ROUNDS[p.round] || ROUNDS[0];
+  const n = cfg.n;
+  const prep = app.phase === 'ready';
+  const html = Array.from({ length: n }, (_, k) => {
+    const typed = p.input[k];
+    const cls = typed != null ? 'slot in' : (p.revealed && !prep ? 'slot rev' : 'slot');
+    const txt = prep ? '·' : (typed != null ? typed : (p.revealed ? String(p.code[k]) : '·'));
+    return `<div class="${cls}">${txt}</div>`;
+  }).join('');
+  p.slotsEl.innerHTML = html;
+  if (cfg.mode === 'dial') {
+    const ok = p.dialVals.filter((v, k) => v === p.code[k]).length;
+    p.leftEl.innerHTML = `对 <b>${ok}</b>/${n} 档`;
+    p.leftEl.classList.toggle('zero', ok === n);
+    return;
+  }
+  const left = n - p.input.length;
+  p.leftEl.innerHTML = `剩 <b>${left}</b> 位`;
+  p.leftEl.classList.toggle('zero', left === 0);
+}
+
+function tapKey(p, ch, btn) {
+  if (app.phase !== 'play' || p.finished) return;
+  const need = String(p.code[p.input.length]);
+  if (ch === need) {
+    p.input.push(ch);
+    btn.classList.add('hit');
+    setTimeout(() => btn.classList.remove('hit'), 220);
+    drawSlots(p);
+    if (p.input.length >= p.code.length) nextRound(p);
+    return;
+  }
+  // 点错：记一次，输入清空，从头再输
+  p.miss++; p.badInRound++;
+  btn.classList.add('bad');
+  setTimeout(() => btn.classList.remove('bad'), 320);
+  p.input = [];
+  drawSlots(p);
+  p.tipEl.textContent = '错了 · 从头再输一遍';
+  // 连着错三次，自动把密码再亮一下，别让孩子卡死
+  if (p.badInRound >= 3) {
+    p.badInRound = 0;
+    p.revealed = true;
+    drawSlots(p);
+    p.tipEl.textContent = '再看一眼密码';
+    if (p.showTimer) clearTimeout(p.showTimer);
+    p.showTimer = setTimeout(() => { p.revealed = false; drawSlots(p); }, 900);
+  }
+}
+
+function turnDial(p, k, d) {
+  if (app.phase !== 'play' || p.finished) return;
+  p.dialVals[k] = (p.dialVals[k] + d + 10) % 10;
+  paintDials(p);
+  if (p.dialVals.every((v, idx) => v === p.code[idx])) {
+    p.slotsEl.querySelectorAll('.slot').forEach(s => s.classList.add('hit'));
+    nextRound(p);
+  }
+}
+
+function paintDials(p) {
+  [...p.dialsEl.children].forEach((d, k) => {
+    const v = d.querySelector('.val');
+    v.textContent = p.dialVals[k];
+    v.classList.toggle('on', p.dialVals[k] === p.code[k]);
+  });
+}
+
+function nextRound(p) {
+  const now = performance.now();
+  const prev = p.laps.reduce((a, b) => a + b, 0);
+  p.laps.push(Math.round(now - app.t0 - prev));
+  if (p.round < ROUNDS.length - 1) {
+    p.panel.classList.remove('flash');
+    void p.panel.offsetWidth;
+    p.panel.classList.add('flash');
+    const lap = p.laps[p.laps.length - 1];
+    loadRound(p, p.round + 1);
+    p.tipEl.textContent = `上一关 ${fmt(lap)} · ${ROUNDS[p.round].tip}`;
+    return;
+  }
+  finishPlayer(p);
+}
+
+function finishPlayer(p) {
+  p.finished = true;
+  p.finishTime = Math.round(performance.now() - app.t0);
+  p.rank = app.players.filter(q => q.finished).length;
+  if (p.showTimer) { clearTimeout(p.showTimer); p.showTimer = 0; }
+  p.timeEl.textContent = fmt(p.finishTime);
+  p.timeEl.className = 'time small';
+  const prevBest = p.rank > 1
+    ? app.players.filter(q => q.finished).sort((a, b) => a.finishTime - b.finishTime)[p.rank - 2]
+    : null;
+  const gap = prevBest ? p.finishTime - prevBest.finishTime : 0;
+  const gapTxt = gap > 300 ? `距上一名 ${fmt(gap)} · ` : '';
+  const missTxt = p.miss === 0 ? '零失误' : `错 ${p.miss} 次`;
+  p.badge.innerHTML = `<div class="b1">箱子开了 · 第 ${p.rank} 名</div>
+    <div class="b2">${fmt(p.finishTime)}</div>
+    <div class="b3">${gapTxt}${missTxt}</div>`;
+  p.b3Text = gapTxt + missTxt;
+  p.badge.classList.add('show');
+  p.stage.classList.add('done');
+  p.keysEl.classList.add('dim');
+  p.dialsEl.style.opacity = '.4';
+  saveScore(p);
+  uploadScore(p);
+  if (p.rank === 1) statusEl.textContent = '有人开箱了！';
+}
+
+// ---------- 准备 → 倒计时 → 开始 ----------
+function applyPhaseVisual() {
+  const prep = app.phase === 'ready';
+  app.players.forEach(p => {
+    p.cover.style.display = prep ? '' : 'none';
+    p.keysEl.classList.toggle('hide-layout', prep);
+    p.dialsEl.style.filter = prep ? 'blur(14px) saturate(.3) brightness(.35)' : '';
+    p.slotsEl.style.filter = prep ? 'blur(10px) saturate(.3) brightness(.4)' : '';
+    drawSlots(p);
+  });
+}
+
+function resetPanel(p) {
+  p.finished = false; p.finishTime = 0; p.rank = 0; p.ready = false;
+  p.laps = []; p.miss = 0; p.badInRound = 0;
+  p.badge.classList.remove('show');
+  p.stage.classList.remove('done');
+  p.countEl.classList.remove('show');
+  p.stage.classList.remove('cd');
+  p.readyBtn.style.display = '';
+  p.readyBtn.disabled = false;
+  p.readyBtn.textContent = '开始';
+  p.readyBtn.classList.remove('on');
+  p.timeEl.className = 'time';
+  p.timeEl.textContent = '00:00.0';
+  p.dialsEl.style.opacity = '';
+  loadRound(p, 0);
+}
+
+function armGame() {
+  app.sessionId = uuid();
+  app.phase = 'ready';
+  app.started = false;
+  app.t0 = 0;
+  if (app.cdTimer) { clearTimeout(app.cdTimer); app.cdTimer = 0; }
+  app.players.forEach(resetPanel);
+  applyPhaseVisual();
+  statusEl.textContent = '先选姓名，再按格子上的「开始」';
+}
+
+function readyCount() { return app.players.filter(p => p.ready).length; }
+
+function setReady(p) {
+  if (app.phase !== 'ready' || p.ready) return;
+  if (!p.playerName) {
+    openNamePop(p);
+    statusEl.textContent = '先点面板下方选自己的姓名';
+    return;
+  }
+  p.ready = true;
+  p.readyBtn.textContent = '已准备 ✓';
+  p.readyBtn.classList.add('on');
+  p.readyBtn.disabled = true;
+  const n = readyCount();
+  statusEl.textContent = `已就位 ${n}/${app.players.length}`;
+  if (n === app.players.length) beginCountdown();
+}
+
+function beginCountdown() {
+  app.phase = 'countdown';
+  applyPhaseVisual();
+  let n = 3;
+  const paint = v => {
+    app.players.forEach(p => {
+      p.stage.classList.add('cd');
+      p.countEl.textContent = v;
+      p.countEl.classList.add('show');
+    });
+  };
+  paint(n);
+  statusEl.textContent = '3 秒后开始…';
+  const step = () => {
+    n--;
+    if (n > 0) { paint(n); statusEl.textContent = `${n} 秒后开始…`; app.cdTimer = setTimeout(step, 1000); return; }
+    startPlay();
+  };
+  app.cdTimer = setTimeout(step, 1000);
+}
+
+function startPlay() {
+  app.cdTimer = 0;
+  app.phase = 'play';
+  app.started = true;
+  app.t0 = performance.now();
+  applyPhaseVisual();
+  app.players.forEach(p => {
+    p.countEl.classList.remove('show');
+    p.stage.classList.remove('cd');
+    p.ready = false;
+    p.timeEl.className = 'time';
+    p.timeEl.textContent = '00:00.0';
+    drawSlots(p);
+    // 计时从这一刻才开始算密码显示时长
+    const cfg = ROUNDS[p.round];
+    if (cfg.show > 0) {
+      if (p.showTimer) clearTimeout(p.showTimer);
+      p.showTimer = setTimeout(() => {
+        p.revealed = false;
+        drawSlots(p);
+        if (app.phase === 'play') p.tipEl.textContent = '照着记忆输 · 错了从头来';
+      }, cfg.show);
+    }
+  });
+  statusEl.textContent = '计时中…';
+  if (!app.raf) app.raf = requestAnimationFrame(tick);
+}
+
+function tick() {
+  app.raf = requestAnimationFrame(tick);
+  if (!app.started) return;
+  const el = performance.now() - app.t0;
+  let done = 0;
+  for (const p of app.players) {
+    if (p.finished) { done++; continue; }
+    p.timeEl.textContent = fmt(el);
+  }
+  if (done === app.players.length) statusEl.textContent = '全部开箱！点「换一组」换下一批同学';
+  else if (done > 0) statusEl.textContent = `已开箱 ${done}/${app.players.length}`;
+  else statusEl.textContent = '计时中…';
+}
+
+// ---------- 榜单：云端优先，云端不可用时退回本机 ----------
+const SB_URL = 'https://ixnuxflxdthnismazwvd.supabase.co/rest/v1';
+const SB_KEY = 'sb_publishable_GZaeyxzqRbkPMy8QkV5qlA_hT8tHsWs';
+const GAME = 'decode';
+const maskName = n => { const s = String(n || ''); return s.length <= 1 ? (s || '—') : s[0] + '＊'; };
+
+const RANK_KEY = 'js_rank_' + (CLASS_CODE || 'home');
+function getRank() {
+  try { const a = JSON.parse(localStorage.getItem(RANK_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function saveScore(p) {
+  if (!CLASS_CODE) return;
+  const rows = getRank();
+  rows.push({ name: p.playerName || '匿名', ms: p.finishTime, miss: p.miss, at: Date.now() });
+  try { localStorage.setItem(RANK_KEY, JSON.stringify(rows.slice(-200))); } catch (e) { }
+}
+function localRows() {
+  const rows = getRank();
+  const best = new Map();
+  for (const r of rows) {
+    const cur = best.get(r.name);
+    if (!cur || r.ms < cur.ms) best.set(r.name, r);
+  }
+  return [...best.values()].sort((a, b) => a.ms - b.ms).map(r => ({
+    name: r.name, cls: CLASS_CODE || '本机', code: CLASS_CODE || '本机',
+    rounds: ROUNDS.length, ms: r.ms, at: new Date(r.at),
+  }));
+}
+
+async function fetchRuns() {
+  const map = new Map();
+  try {
+    const base = SB_URL + '/scores?select=class_code,player_name&game=eq.' + GAME
+      + '&rounds_total=eq.' + ROUNDS.length + '&season=eq.' + encodeURIComponent(SEASON) + '&limit=1000';
+    let offset = 0;
+    for (let page = 0; page < 5; page++) {
+      const r = await fetch(base + '&offset=' + offset, { headers: { apikey: SB_KEY } });
+      if (!r.ok) break;
+      const list = await r.json();
+      list.forEach(x => {
+        const k = (x.class_code || '').trim() + '|' + x.player_name;
+        map.set(k, (map.get(k) || 0) + 1);
+      });
+      if (list.length < 1000) break;
+      offset += 1000;
+    }
+  } catch (e) { }
+  return map;
+}
+
+async function fetchCloudRank(cls) {
+  let url = SB_URL + '/leaderboard?select=game,class_code,player_name,rounds_total,total_ms,created_at'
+    + '&game=eq.' + GAME + '&rounds_total=eq.' + ROUNDS.length
+    + '&season=eq.' + encodeURIComponent(SEASON) + '&order=total_ms.asc&limit=500';
+  if (cls) url += '&class_code=eq.' + encodeURIComponent(cls);
+  const r = await fetch(url, { headers: { apikey: SB_KEY } });
+  if (!r.ok) {
+    const body = await r.text().catch(() => '');
+    if (/42703|PGRST204|does not exist|Could not find/.test(body)) throw new Error('数据库未升级');
+    throw new Error('HTTP ' + r.status);
+  }
+  return r.json();
+}
+
+const PAGE_SIZE = 10;
+const rankPanels = new Map();
+const CLASS_LIST = ['三（1）','三（2）','四（1）','四（2）','五（1）','五（2）','六（1）'];
+const CLASS_HIDDEN = ['vip'];
+
+function renderRows(el, rows, mask) {
+  const prev = rankPanels.get(el.id);
+  let tab = prev ? prev.tab : 'all';
+  if (tab !== 'all' && !rows.some(r => (r.code || '').trim() === tab)) tab = 'all';
+  rankPanels.set(el.id, { rows, mask, pager: document.getElementById('rankPager'), page: 1, tab });
+  paintRankTabs(rows);
+  paintRank(el.id);
+}
+function tabRows(st) {
+  return (st.tab && st.tab !== 'all') ? st.rows.filter(r => (r.code || '').trim() === st.tab) : st.rows;
+}
+const NATSORT = (a, b) => a.localeCompare(b, 'zh-Hans-CN', { numeric: true });
+function paintRankTabs(rows) {
+  const codes = [...new Set(rows.map(r => (r.code || '').trim()).filter(Boolean))]
+    .filter(c => !CLASS_HIDDEN.includes(c)).sort(NATSORT);
+  const list = [...CLASS_LIST, ...codes.filter(c => !CLASS_LIST.includes(c))];
+  rankTabsEl.innerHTML = '<button data-tab="all"' + (rankTab === 'all' ? ' class="on"' : '') + '>全部班级</button>'
+    + list.map(c => '<button data-tab="' + esc(c) + '" class="' + (rankTab === c ? 'on' : '') + (codes.includes(c) ? '' : 'empty') + '">' + esc(c) + '</button>').join('');
+}
+function updateRankNote(prefix) {
+  const st = rankPanels.get('rankList'); if (!st) return;
+  const n = tabRows(st).length;
+  rankNoteEl.textContent = (prefix || '云端成绩') + ' · 共 ' + n + ' 条'
+    + (st.tab === 'all' ? '' : '（' + st.tab + ' 班）') + ' · 每人只取最快一次';
+}
+function paintRank(id) {
+  const st = rankPanels.get(id); if (!st) return;
+  const el = document.getElementById(id);
+  const titleEl = document.querySelector('#boardLayer h3');
+  if (titleEl && id === 'rankList') titleEl.textContent = '排行榜 · ' + (st.tab && st.tab !== 'all' ? st.tab + ' 班' : '全部名次');
+  const rows = tabRows(st);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  st.page = Math.min(Math.max(1, st.page), pages);
+  if (!rows.length) {
+    el.innerHTML = '<div class="rank-empty">还没有成绩，完成一局就上榜</div>';
+    if (st.pager) st.pager.innerHTML = '';
+    return;
+  }
+  const start = (st.page - 1) * PAGE_SIZE;
+  el.innerHTML = rows.slice(start, start + PAGE_SIZE).map((r, i) => {
+    const no = start + i + 1;
+    return `
+    <div class="rank-row">
+      <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
+      <div class="rank-name"><span class="nm">${esc(st.mask ? maskName(r.name) : r.name)}</span>${st.mask ? '' : teacherTag(r.name, no)}</div>
+      <div class="rank-class">${esc(r.cls)}</div>
+      <div class="rank-clear">${r.rounds} 关</div>
+      <div class="rank-runs">${r.runs || 1} 次</div>
+      <div class="rank-time">${fmtPrecise(r.ms)}</div>
+      <div class="rank-date">${dateFull(r.at)}</div>
+    </div>`;
+  }).join('');
+  if (st.pager) {
+    st.pager.innerHTML = pagerHtml(pages, st.page, rows.length);
+    st.pager.querySelectorAll('button[data-pg]').forEach(b => {
+      b.onclick = () => { st.page = Number(b.dataset.pg); paintRank(id); };
+    });
+  }
+}
+function pagerHtml(pages, page, total) {
+  if (pages <= 1) return `<span class="pinfo">共 ${total} 条 · 1 页</span>`;
+  const nums = [];
+  if (pages <= 10) { for (let i = 1; i <= pages; i++) nums.push(i); }
+  else {
+    nums.push(1);
+    const s = Math.max(2, page - 2), e = Math.min(pages - 1, page + 2);
+    if (s > 2) nums.push('…');
+    for (let i = s; i <= e; i++) nums.push(i);
+    if (e < pages - 1) nums.push('…');
+    nums.push(pages);
+  }
+  const item = n => n === '…' ? '<span class="dots">…</span>'
+    : `<button data-pg="${n}" class="${n === page ? 'on' : ''}">${n}</button>`;
+  return `<span class="pinfo">共 ${total} 条 · 第 ${page}/${pages} 页</span>`
+    + `<button data-pg="${page - 1}" ${page === 1 ? 'disabled' : ''}>上一页</button>`
+    + nums.map(item).join('')
+    + `<button data-pg="${page + 1}" ${page === pages ? 'disabled' : ''}>下一页</button>`;
+}
+
+const boardLayer = document.getElementById('boardLayer');
+const rankListEl = document.getElementById('rankList');
+const rankNoteEl = document.getElementById('rankNote');
+const rankTabsEl = document.getElementById('rankTabs');
+const btnRank = document.getElementById('btnRank');
+let rankTab = 'all';
+
+async function refreshRank() {
+  rankNoteEl.textContent = '读取中…';
+  try {
+    const data = await fetchCloudRank('');
+    const runs = await fetchRuns();
+    const rows = data.map(r => ({
+      name: r.player_name,
+      cls: r.class_code + ' 班',
+      code: (r.class_code || '').trim(),
+      rounds: r.rounds_total || ROUNDS.length,
+      runs: runs.get((r.class_code || '').trim() + '|' + r.player_name) || 1,
+      ms: r.total_ms,
+      at: new Date(r.created_at),
+    }));
+    renderRows(rankListEl, rows, !CLASS_CODE);
+    updateRankNote('云端成绩');
+  } catch (e) {
+    renderRows(rankListEl, localRows(), false);
+    rankNoteEl.textContent = '云端榜暂不可用（' + (e.message || '') + '），先显示本机成绩';
+  }
+}
+
+btnRank.onclick = () => { boardLayer.classList.add('show'); refreshRank(); };
+document.getElementById('rankClose').onclick = () => boardLayer.classList.remove('show');
+document.getElementById('rankRefresh').onclick = refreshRank;
+rankTabsEl.addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  rankTab = b.dataset.tab;
+  const st = rankPanels.get('rankList');
+  if (st) { st.tab = rankTab; st.page = 1; paintRank('rankList'); }
+  rankTabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  updateRankNote('云端成绩');
+});
+
+// ---------- 成绩上传 ----------
+async function uploadScore(p) {
+  const b3 = p.badge.querySelector('.b3');
+  if (!CLASS_CODE) return;
+  const base = p.b3Text != null ? p.b3Text : (b3 ? b3.textContent : '');
+  const payload = {
+    session_id: app.sessionId,
+    class_code: CLASS_CODE,
+    player_name: p.playerName || '匿名',
+    total_ms: Math.round(p.finishTime),
+    rounds: p.laps,
+    rounds_total: ROUNDS.length,
+    game: GAME,
+    season: SEASON,
+    detail: { laps: p.laps, miss: p.miss },
+  };
+  try {
+    const r = await fetch(SB_URL + '/scores', {
+      method: 'POST',
+      headers: {
+        apikey: SB_KEY,
+        Authorization: 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) {
+      const t = await r.text();
+      throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 100));
+    }
+    if (b3) b3.textContent = base + ' · 已上榜 ✓';
+  } catch (e) {
+    if (b3) b3.textContent = base + ' · 仅记本机';
+    console.warn('[score] 上传失败:', e.message);
+  }
+}
+
+// ---------- 姓名 / 名单（与解阵、闪电共用一份 roster.json） ----------
+const NAMES_KEY = 'jz_names_' + (CLASS_CODE || 'home');
+function getNames() {
+  try { const a = JSON.parse(localStorage.getItem(NAMES_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+const TS_KEY = 'jz_names_ts_' + (CLASS_CODE || 'home');
+function writeNames(a) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(a)); } catch (e) { } }
+
+function pickRoster(j, c) {
+  if (Array.isArray(j)) return j;
+  return (j && (j[c] || (j.classes && j.classes[c]))) || [];
+}
+async function syncRoster() {
+  if (!CLASS_CODE) return;
+  try {
+    const r = await fetch('roster.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    const arr = pickRoster(j, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+    if (!arr.length) return;
+    const localTs = Number(localStorage.getItem(TS_KEY)) || 0;
+    const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
+    if (localTs && srvTs && localTs > srvTs && getNames().length) return;
+    writeNames(arr);
+  } catch (e) { }
+}
+syncRoster();
+
+function openNamePop(p) {
+  if (app.phase !== 'ready') return;
+  p.namePop.classList.add('show');
+  layoutNamePop(p);
+  const names = getNames();
+  const idx = p.playerName ? names.indexOf(p.playerName) : -1;
+  p.namePage = idx >= 0 ? Math.floor(idx / p.pageSize) : 0;
+  renderNamePop(p);
+}
+const NAME_FIXED = 140;
+function nameMetrics(s) {
+  if (s < 260) return { font: 13, row: 28, col: 48, gap: 4, head: 13, btn: 12 };
+  if (s < 380) return { font: 15, row: 34, col: 72, gap: 5, head: 15, btn: 13 };
+  return { font: 18, row: 42, col: 96, gap: 6, head: 17, btn: 15 };
+}
+function layoutNamePop(p) {
+  const wrap = p.panel.querySelector('.boardwrap');
+  if (!wrap) return;
+  const s = p.size || Math.min(wrap.clientWidth, wrap.clientHeight);
+  const h = wrap.clientHeight;
+  const pop = p.namePop;
+  const m = nameMetrics(s);
+  pop.style.setProperty('--np-font', m.font + 'px');
+  pop.style.setProperty('--np-row', m.row + 'px');
+  pop.style.setProperty('--np-col', m.col + 'px');
+  pop.style.setProperty('--np-gap', m.gap + 'px');
+  pop.style.setProperty('--np-head', m.head + 'px');
+  pop.style.setProperty('--np-btn', m.btn + 'px');
+  const inner = s - 16;
+  const cols = Math.max(1, Math.floor((inner + m.gap) / (m.col + m.gap)));
+  const maxH = Math.min(Math.max(Math.round(s * 1.1), 300), Math.round(h * 0.9));
+  const rows = Math.max(3, Math.floor((maxH - NAME_FIXED + m.gap) / (m.row + m.gap)));
+  p.pageSize = Math.max(4, cols * rows);
+  const popH = Math.min(NAME_FIXED + rows * m.row + (rows - 1) * m.gap, maxH);
+  pop.style.height = popH + 'px';
+  pop.style.top = Math.max(0, h - popH) + 'px';
+}
+function closeNamePop(p) { p.namePop.classList.remove('show'); }
+
+function renderNamePop(p) {
+  const list = p.namePop.querySelector('.namepop-list');
+  const names = getNames();
+  const taken = new Set(app.players.filter(q => q !== p && q.playerName).map(q => q.playerName));
+  const size = p.pageSize || 20;
+  const pages = Math.max(1, Math.ceil(names.length / size));
+  if (!(p.namePage >= 0) || p.namePage > pages - 1) p.namePage = 0;
+  if (!names.length) {
+    list.innerHTML = `<div class="namepop-empty">还没有本班名单。<br>请老师打开「班级游戏厅」维护名单，也可以直接在下面输入。</div>`;
+  } else {
+    const start = p.namePage * size;
+    list.innerHTML = names.slice(start, start + size).map(nm => {
+      const busy = taken.has(nm) && nm !== p.playerName;
+      const sel = nm === p.playerName;
+      return `<button data-nm="${esc(nm)}" class="${busy ? 'taken' : ''}${sel ? ' sel' : ''}">${esc(nm)}</button>`;
+    }).join('');
+    list.querySelectorAll('button[data-nm]').forEach(b => {
+      if (b.classList.contains('taken')) return;
+      b.onclick = () => setPlayerName(p, b.dataset.nm);
+    });
+  }
+  paintNamePager(p, pages);
+  list.scrollTop = 0;
+}
+function paintNamePager(p, pages) {
+  const prev = p.namePop.querySelector('.pg-prev');
+  const next = p.namePop.querySelector('.pg-next');
+  p.namePop.querySelector('.pg-info').textContent = '第 ' + (p.namePage + 1) + ' / ' + pages + ' 页';
+  prev.disabled = p.namePage <= 0;
+  next.disabled = p.namePage >= pages - 1;
+}
+function turnNamePage(p, d) {
+  const size = p.pageSize || 20;
+  const pages = Math.max(1, Math.ceil(getNames().length / size));
+  const np = Math.min(Math.max(p.namePage + d, 0), pages - 1);
+  if (np === p.namePage) return;
+  p.namePage = np;
+  renderNamePop(p);
+}
+function setPlayerName(p, name) {
+  p.playerName = name;
+  p.nameSlot.textContent = name;
+  p.nameSlot.classList.add('sel');
+  closeNamePop(p);
+  const n = app.players.filter(q => q.playerName).length;
+  statusEl.textContent = `已选姓名 ${n}/${app.players.length}`;
+}
+function clearNames() {
+  app.players.forEach(p => {
+    p.playerName = '';
+    p.nameSlot.textContent = '＋ 选姓名';
+    p.nameSlot.classList.remove('sel');
+    closeNamePop(p);
+  });
+}
+
+// ---------- 换一组 ----------
+let nextAt = 0, nextTimer = 0;
+btnNext.onclick = () => {
+  const running = app.phase === 'play' || app.phase === 'countdown';
+  if (running && performance.now() - nextAt > 2600) {
+    nextAt = performance.now();
+    btnNext.textContent = '再点一次确认';
+    btnNext.classList.add('warn');
+    clearTimeout(nextTimer);
+    nextTimer = setTimeout(() => {
+      nextAt = 0; btnNext.textContent = '换一组'; btnNext.classList.remove('warn');
+    }, 2600);
+    return;
+  }
+  clearTimeout(nextTimer);
+  nextAt = 0;
+  btnNext.classList.remove('warn');
+  clearNames();
+  armGame();
+  statusEl.textContent = '新一组：四人重新选姓名';
+};
+
+// ---------- 初始化 ----------
+for (let i = 0; i < 4; i++) makePlayer(i);
+const classTag = document.getElementById('classTag');
+classTag.textContent = CLASS_CODE ? ' · ' + CLASS_CODE + ' 班' : '';
+document.title = '箱体解码 · ' + (CLASS_CODE ? CLASS_CODE + ' 班' : '四人同屏');
+app.sessionId = uuid();
+armGame();
+app.players.forEach(p => setTimeout(() => fitBoard(p), 0));
+
+btnFull.onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (app.phase === 'ready') {
+      if (app.players.some(p => !p.playerName)) { statusEl.textContent = '还有同学没选姓名'; return; }
+      app.players.forEach(p => setReady(p));
+    }
+  }
+});
+window.addEventListener('resize', () => app.players.forEach(fitBoard));
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+</script>
+</body>
+</html>

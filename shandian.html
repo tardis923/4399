@@ -1098,7 +1098,7 @@ async function uploadScore(p) {
   }
 }
 
-// ---------- 姓名 / 名单（与《四人解阵》共用） ----------
+// ---------- 姓名 / 名单（与《一笔连线》共用） ----------
 const NAMES_KEY = 'jz_names_' + (CLASS_CODE || 'home');
 const NAME_PAGE = 20;   // 姓名弹窗每页 20 个
 function getNames() {
@@ -1125,10 +1125,10 @@ async function syncRoster() {
     const j = await r.json();
     const arr = pickRoster(j, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
     if (!arr.length) return;
-    // 本机改过、而且比服务器文件新，就保留本机的，别被旧文件盖回去
+    // 本机改过、而且比服务器文件新，就保留本机的；但本机是空的就别挡（否则清空后再也读不回来）
     const localTs = Number(localStorage.getItem(TS_KEY)) || 0;
     const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
-    if (localTs && srvTs && localTs > srvTs) return;
+    if (localTs && srvTs && localTs > srvTs && getNames().length) return;
     writeNames(arr);
   } catch (e) { }
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
-<title>四人解阵 · 5×5 / 6×6 / 7×7</title>
+<title>同色连线 · 5×5 / 6×6 / 7×7</title>
 <style>
   :root{
     --bg:#0d1020; --panel:#171c33; --panel2:#1e2440; --line:#2b3358;
@@ -287,7 +287,7 @@
     <button id="btnRestart" class="ghost game-only">重新开始</button>
     <button id="btnNext" class="ghost game-only">换一组</button>
     <button id="btnRank" class="ghost">排行榜</button>
-    <div class="title"><h1>四人解阵 <small>6 关 · 5×5 → 6×6 → 7×7<span id="classTag"></span></small></h1></div>
+    <div class="title"><h1>同色连线 <small>6 关 · 5×5 → 6×6 → 7×7<span id="classTag"></span></small></h1></div>
     <div class="ctrl">
       <span id="status">四人各按自己棋盘上的「开始」</span>
     </div>
@@ -333,7 +333,7 @@
 
 <div id="home">
   <div class="home-box">
-    <h2>四人解阵 · 班级排行榜</h2>
+    <h2>同色连线 · 班级排行榜</h2>
     <p class="home-sub">输入班级进入本班游戏页。每人只保留自己的最快一次成绩，全部名次实时更新。</p>
     <div class="home-enter">
       <input id="classInput" placeholder="输入班级，例如三年级（1）" maxlength="12">
@@ -1536,10 +1536,10 @@ async function syncRoster() {
     const j = await r.json();
     const arr = pickRoster(j, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
     if (!arr.length) return;
-    // 本机改过、而且比服务器文件新，就保留本机的，别被旧文件盖回去
+    // 本机改过、而且比服务器文件新，就保留本机的；但本机是空的就别挡（否则清空后再也读不回来）
     const localTs = Number(localStorage.getItem(TS_KEY)) || 0;
     const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
-    if (localTs && srvTs && localTs > srvTs) return;
+    if (localTs && srvTs && localTs > srvTs && getNames().length) return;
     writeNames(arr);
   } catch (e) { }
 }
@@ -1882,7 +1882,7 @@ async function refreshRank() {
 // ---------- 首页：班级入口 + 总榜 ----------
 function enterHomeMode() {
   document.body.classList.add('home-mode');
-  document.title = '四人解阵 · 班级排行榜';
+  document.title = '同色连线 · 班级排行榜';
   btnRank.textContent = '排行榜';
   btnEnter.onclick = () => {
     const v = classInput.value.trim();
@@ -1911,7 +1911,7 @@ if (!CLASS_CODE) {
   applyPhaseVisual();
   statusEl.textContent = '先选姓名，再按棋盘上的「开始」';
   classTag.textContent = ' · ' + CLASS_CODE + ' 班';
-  document.title = '四人解阵 · ' + CLASS_CODE + ' 班';
+  document.title = '同色连线 · ' + CLASS_CODE + ' 班';
 }
 
 btnFull.onclick = () => {

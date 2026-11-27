@@ -155,10 +155,12 @@
 
   .art{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
 
-  .art-jz{ position:relative; width:118px; height:118px; }
-  .art-jz .node{ position:absolute; width:12px; height:12px; border-radius:50%;
-    transform:translate(-50%,-50%); box-shadow:0 0 12px currentColor; }
-  .art-jz svg{ position:absolute; inset:0; width:100%; height:100%; }
+  .art-jz{ position:relative; width:154px; height:154px; border-radius:12px; overflow:hidden;
+    background:#0f1428; border:1px solid #2f3a63; box-shadow:0 8px 22px #0008; }
+  .art-jz svg{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .art-jz svg line{ stroke:#242b4a; stroke-width:.02; }
+  .art-jz svg polyline{ fill:none; stroke-width:.4; stroke-linejoin:round; stroke-linecap:round; opacity:.94; }
+  .art-jz svg .ring{ fill:none; stroke:rgba(255,255,255,.42); stroke-width:.055; }
 
   .art-sz{ display:grid; grid-template-columns:repeat(4,30px); gap:5px; }
   .art-sz i{
@@ -362,12 +364,11 @@
 <div id="rosterLayer">
   <div class="roster-box">
     <h3>本班名单<span id="rosterCls"></span></h3>
-    <p class="tip">把本班名单贴进来，<b>小游戏里点自己的名字就会出现</b>。想让它对所有设备生效：点「下载 JSON」得到 <b id="rosterFile">roster.json</b>（七个班在同一个文件里），上传覆盖网站根目录的同名文件，任何设备打开本班链接都会自动读到。</p>
+    <p class="tip">把本班名单贴进来，<b>小游戏里点自己的名字就会出现</b>。这里的保存只在本台电脑生效；要让所有设备都读到，请更新网站根目录的 <b id="rosterFile">roster.json</b>（七个班在同一个文件里）。</p>
     <textarea id="rosterInput" placeholder="一行一个名字，也可以从 Excel 或表格里复制一整列直接粘进来&#10;张三&#10;李四&#10;王五"></textarea>
     <div class="roster-foot">
       <span class="cnt" id="rosterCnt"></span>
-      <button class="danger" id="rosterClear">清空本班</button>
-      <button id="rosterDl">下载 JSON</button>
+      <button id="rosterReload">从服务器重读</button>
       <button id="rosterClose">关闭</button>
       <button class="primary" id="rosterSave">保存到本班</button>
     </div>
@@ -381,8 +382,8 @@ const SEASON = '2026-2027';   // 学年：九月新学期改这一处
 
 const GAMES = [
   {
-    id: 'jiezhen', title: '四人解阵', en: 'PATH LINK', color: '#2ee6ff', crgb: '46,230,255',
-    tag: '空间思维', desc: '把同色两点一笔连通，六关从 5×5 长到 7×7。',
+    id: 'jiezhen', title: '同色连线', en: 'PATH LINK', color: '#2ee6ff', crgb: '46,230,255',
+    tag: '空间思维', desc: '同色两点连成一条线，六关从 5×5 长到 7×7。',
     href: 'jiezhen.html', art: 'jz', rounds: 6
   },
   {
@@ -392,8 +393,8 @@ const GAMES = [
   },
   {
     id: 'decode', title: '箱体解码', en: 'CODE BREAK', color: '#ff3d9a', crgb: '255,61,154',
-    tag: '记忆力', desc: '看清一闪而过的符号串，再凭记忆逐位还原。',
-    href: '', art: 'dec', rounds: 5, soon: true
+    tag: '记忆力', desc: '密码一闪而过，凭记忆逐位输入，五关开到箱子。',
+    href: 'decode.html', art: 'dec', rounds: 5
   }
 ];
 
@@ -405,15 +406,25 @@ let cls = '';
 /* ---------- 预览画法 ---------- */
 function artHtml(kind){
   if (kind === 'jz'){
-    const nodes = [[10,18,'#ff6ec7'],[88,18,'#ff6ec7'],[46,10,'#2ee6ff'],[46,88,'#2ee6ff'],[24,52,'#ffd23f'],[74,52,'#ffd23f']];
+    // 按真实棋盘画：6×6 网格、三对同色端点、一条折线连一笔
+    const G = 6, R = .29;
+    const paths = [
+      { c: '#ff6b6b', pts: [[0,0],[0,1],[2,1],[2,0]] },
+      { c: '#ffd166', pts: [[4,0],[5,0],[5,2],[4,2]] },
+      { c: '#4cc9f0', pts: [[1,3],[1,5],[4,5]] },
+      { c: '#7be495', pts: [[3,3],[3,4]] }
+    ];
+    const grid = Array.from({ length: G - 1 }, (_, i) => i + 1)
+      .map(i => `<line x1="${i}" y1="0" x2="${i}" y2="${G}"/><line x1="0" y1="${i}" x2="${G}" y2="${i}"/>`).join('');
+    const line = p => `<polyline points="${p.pts.map(([x, y]) => `${x + .5},${y + .5}`).join(' ')}" stroke="${p.c}"/>`;
+    const dots = paths.map(p => [p.pts[0], p.pts[p.pts.length - 1]].map(([x, y]) =>
+      `<circle cx="${x + .5}" cy="${y + .5}" r="${R}" fill="${p.c}"/><circle class="ring" cx="${x + .5}" cy="${y + .5}" r="${R + .06}"/>`
+    ).join('')).join('');
     return `<div class="art"><div class="art-jz">
-      <svg viewBox="0 0 100 100">
-        <path d="M10 18 H88" fill="none" stroke="#ff6ec7" stroke-width="3.6" stroke-linecap="round" opacity=".9"/>
-        <path d="M46 10 V88" fill="none" stroke="#2ee6ff" stroke-width="3.6" stroke-linecap="round" opacity=".9"/>
-        <path d="M24 52 H74" fill="none" stroke="#ffd23f" stroke-width="3.6" stroke-linecap="round" opacity=".9"/>
-      </svg>
-      ${nodes.map(n => `<span class="node" style="left:${n[0]}%;top:${n[1]}%;background:${n[2]};color:${n[2]}"></span>`).join('')}
-    </div></div>`;
+      <svg viewBox="0 0 ${G} ${G}" preserveAspectRatio="xMidYMid meet">
+        <rect width="${G}" height="${G}" fill="#0f1428"/>
+        ${grid}${paths.map(line).join('')}${dots}
+      </svg></div></div>`;
   }
   if (kind === 'sz'){
     const nums = [1,5,9,13,2,6,10,14,3,7,11,15,4,8,12,16];
@@ -531,8 +542,6 @@ const rosterInput = document.getElementById('rosterInput');
 const rosterCnt = document.getElementById('rosterCnt');
 const rosterCls = document.getElementById('rosterCls');
 const rosterSave = document.getElementById('rosterSave');
-const rosterClearBtn = document.getElementById('rosterClear');
-let clearTimer = 0;
 
 function paintCnt(msg){
   if (msg){ rosterCnt.innerHTML = msg; return; }
@@ -547,7 +556,7 @@ function openRoster(){
   rosterInput.value = cls ? readRoster(cls).join('\n') : '';
   rosterInput.disabled = !cls;
   rosterSave.disabled = !cls;
-  rosterClearBtn.disabled = !cls;
+  document.getElementById('rosterReload').disabled = !cls;
   rosterInput.placeholder = cls
     ? '一行一个名字，也可以从 Excel 或表格里复制一整列直接粘进来\n张三\n李四\n王五'
     : '这个页面没有带班级参数。请从本班专属链接进入（例如 index.html?c=三（2））后再导入名单。';
@@ -558,33 +567,34 @@ function openRoster(){
 }
 
 let rosterDirty = false;
-let rosterAll = {};
 
 function pickRoster(j, c){
   if (Array.isArray(j)) return j;
   return (j && (j[c] || (j.classes && j.classes[c]))) || [];
 }
 
-async function syncRoster(){
+async function syncRoster(force){
   if (!cls) return;
   try {
-    const r = await fetch('roster.json', { cache: 'no-store' });
-    if (!r.ok) return;
+    const r = await fetch('roster.json' + (force ? '?t=' + Date.now() : ''), { cache: 'no-store' });
+    if (!r.ok) { if (force) paintCnt('没读到 roster.json（404），检查文件是否在根目录'); return; }
     const j = await r.json();
-    if (!Array.isArray(j) && j) rosterAll = j;         // 留住整份，下载时一起导出
     const arr = pickRoster(j, cls).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
-    if (!arr.length) return;
+    if (!arr.length) { if (force) paintCnt('服务器上还没有这个班的名单'); return; }
     const localTs = Number(localStorage.getItem(TSK(cls))) || 0;
     const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
-    if (localTs && srvTs && localTs > srvTs) return;   // 本机改过且更新，保留本机
+    if (!force && localTs && srvTs && localTs > srvTs && readRoster(cls).length) return;   // 本机改过且更新，保留本机；本机空的不挡
     try { localStorage.setItem(NK(cls), JSON.stringify(arr)); } catch (e) { }
-    if (rosterDirty) return;                           // 老师正在改，别覆盖
+    if (force) { try { localStorage.removeItem(TSK(cls)); } catch (e) { } }   // 强制跟服务器一致，取消本机覆盖
+    if (rosterDirty && !force) return;                 // 老师正在改，别覆盖
     rosterInput.value = arr.join('\n');
-    paintCnt('已读取服务器上的名单 <b>' + arr.length + '</b> 人');
-  } catch (e) { }
+    rosterDirty = false;
+    paintCnt((force ? '已按服务器名单重新读取 <b>' : '已读取服务器上的名单 <b>') + arr.length + '</b> 人');
+  } catch (e) { if (force) paintCnt('读取失败，检查网络'); }
 }
 
 document.getElementById('rosterBtn').onclick = openRoster;
+document.getElementById('rosterReload').onclick = () => { paintCnt('读取中…'); syncRoster(true); };
 document.getElementById('rosterClose').onclick = () => rosterLayer.classList.remove('show');
 rosterLayer.onclick = e => { if (e.target === rosterLayer) rosterLayer.classList.remove('show'); };
 rosterInput.oninput = () => { rosterDirty = true; if (cls) paintCnt(); };
@@ -594,34 +604,7 @@ rosterSave.onclick = () => {
   saveRoster(cls, arr);
   rosterDirty = false;
   rosterInput.value = arr.join('\n');
-  paintCnt('已保存 <b>' + arr.length + '</b> 人 · 点「下载 JSON」导出整份 roster.json 上传覆盖，所有设备都能读到');
-};
-document.getElementById('rosterDl').onclick = () => {
-  if (!cls) return;
-  const out = Object.assign({}, rosterAll);        // 服务器上的其他班一起带上
-  out[cls] = splitNames(rosterInput.value);
-  const blob = new Blob([JSON.stringify(out, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = 'roster.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-  paintCnt('已下载 <b>roster.json</b>（' + Object.keys(out).length + ' 个班）· 上传覆盖网站根目录的同名文件');
-};
-
-rosterClearBtn.onclick = e => {
-  const b = e.currentTarget;
-  if (!cls) return;
-  if (!clearTimer){
-    b.textContent = '再点一次确认清空';
-    clearTimer = setTimeout(() => { clearTimer = 0; b.textContent = '清空本班'; }, 2600);
-    return;
-  }
-  clearTimeout(clearTimer); clearTimer = 0;
-  b.textContent = '清空本班';
-  saveRoster(cls, []);
-  rosterInput.value = '';
-  paintCnt('本班名单已清空');
+  paintCnt('已保存 <b>' + arr.length + '</b> 人（本机生效）· 要让所有设备都读到，请更新网站上的 roster.json');
 };
 
 /* ---------- 数据 ---------- */

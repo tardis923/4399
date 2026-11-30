@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
-<title>盘迹 · 走满全盘不重复</title>
+<title>哈密顿路径 · 一格不落</title>
 <style>
   :root{
     --bg:#0d1020; --panel:#171c33; --panel2:#1e2440; --line:#2b3358;
@@ -301,7 +301,7 @@
     <button id="btnDemo" class="ghost">演示</button>
     <button id="btnNext" class="ghost">换一盘</button>
     <button id="btnRank" class="ghost">排行榜</button>
-    <div class="title"><h1>盘迹 <small>8 关 · 走满全盘，一格不落，绿格收尾<span id="classTag"></span></small></h1></div>
+    <div class="title"><h1>哈密顿路径 <small>8 关 · 每格只走一次，绿格收尾<span id="classTag"></span></small></h1></div>
     <div class="ctrl"><span id="status">先选姓名，再点格子上的「点击准备」</span></div>
   </header>
   <main id="boards"></main>
@@ -1800,7 +1800,7 @@ document.getElementById('boards').style.setProperty('--pmax', ({1:'880px',2:'830
 for (let i = 0; i < PLAYER_N; i++) makePlayer(i);
 const classTag = document.getElementById('classTag');
 classTag.textContent = CLASS_CODE ? ' · ' + CLASS_CODE + ' 班' : '';
-document.title = '盘迹 · ' + (CLASS_CODE ? CLASS_CODE + ' 班' : PLAYER_N + ' 人同屏');
+document.title = '哈密顿路径 · ' + (CLASS_CODE ? CLASS_CODE + ' 班' : PLAYER_N + ' 人同屏');
 app.sessionId = uuid();
 armGame();
 app.players.forEach(p => setTimeout(() => fitBoard(p), 0));

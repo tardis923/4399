@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>动物连连看 · 同屏对战</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* ---------- 动物连连看专用 ---------- */
+  .ll-board{
+    position:relative;
+    display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr);
+    padding:var(--pad, 18px);
+    border-radius:16px;
+    background:radial-gradient(120% 120% at 50% 0%, #1b2542, #0e1428 74%);
+    box-shadow:inset 0 0 0 2px #2b3a5f, inset 0 -14px 30px #0006, 0 10px 24px #0007;
+  }
+  /* 四边一圈通道：绕外圈连线画在这里 */
+  .ll-board::after{
+    content:''; position:absolute; inset:var(--pad, 18px); border-radius:10px;
+    border:1px dashed #35426a; pointer-events:none;
+  }
+  .ll-board.hide-layout{ filter:blur(7px) saturate(.62) brightness(.66); }
+  /* 上方同步棋盘：一块 canvas，把下面的盘面缩一份画上去 */
+  .ll-mirrorbox{ display:flex; align-items:center; justify-content:center; margin:0 auto; flex:0 0 auto; }
+  .stage-info, .ll-hud, .ll-timer, .stage-tip{ flex:0 0 auto; }
+  canvas.ll-mirror{
+    display:block; border-radius:12px; border:1px solid #2f3a63;
+    background:#0f1428; box-shadow:0 6px 18px #0007; transition:filter .25s;
+  }
+  canvas.ll-mirror.hide-layout{ filter:blur(10px) saturate(.3) brightness(.42); }
+  .ll-cell{
+    position:relative; display:flex; align-items:center; justify-content:center;
+    min-width:0; min-height:0; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .ll-tile{
+    width:calc(100% - 12px); height:calc(100% - 12px); border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:var(--fs, 44px); line-height:1; color:#e9f2ff;
+    background:linear-gradient(160deg,#2b3a66,#1a2444);
+    border:1px solid #4d63a0;
+    box-shadow:inset 0 -4px 10px #0006, 0 3px 8px #0007;
+    transition:transform .16s ease, opacity .22s ease, box-shadow .16s ease, border-color .16s ease;
+    font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji","Microsoft YaHei",sans-serif;
+  }
+  .ll-cell.sel .ll-tile{
+    border-color:#ffd166; transform:scale(.94);
+    box-shadow:0 0 0 2px #ffd16688, 0 0 20px #ffd16666, inset 0 -4px 10px #0006;
+  }
+  .ll-cell.bad .ll-tile{ animation:llShake .34s ease; border-color:#ff8080; }
+  @keyframes llShake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 70%{transform:translateX(4px)} }
+  .ll-cell.pop .ll-tile{ transform:scale(.28); opacity:0; }
+  .ll-cell.gone{ visibility:hidden; }
+  .ll-line{
+    position:absolute; left:0; top:0; pointer-events:none; z-index:5;
+    opacity:0; transition:opacity .28s ease;
+  }
+
+  /* HUD */
+  .ll-hud{
+    display:flex; align-items:baseline; justify-content:center; gap:8px;
+    font-size:clamp(15px,2vh,20px); font-weight:800; color:#9fe6b8; letter-spacing:2px;
+    white-space:nowrap;
+  }
+  .ll-hud b{
+    font-size:clamp(34px,5.6vh,56px); line-height:.92; color:#ffe7a3; letter-spacing:1px;
+    font-variant-numeric:tabular-nums; text-shadow:0 6px 20px #000a;
+  }
+  .ll-timer{
+    font-size:clamp(14px,2.1vh,21px); font-weight:800; color:#9fd8ff; letter-spacing:1px;
+    font-variant-numeric:tabular-nums;
+  }
+  .ll-timer b{ font-size:1.3em; color:#fff3c4; }
+  .ll-timer.low b{ color:#ff7a7a; }
+  .rank-rounds{ font-size:15px; color:#b9c6f5; font-weight:700; text-align:center; }
+  .rank-miss{ font-size:15px; color:#d4dcfb; font-weight:700; text-align:center; font-variant-numeric:tabular-nums; }
+  .stage-tip{ font-size:clamp(11px,1.5vh,14px); color:#8b98c0; line-height:1.15; }
+  .stage{gap:6px;}
+  .stage:not(.done){ justify-content:center; padding-bottom:54px; }
+  .stage .namerow{ position:absolute; left:0; right:0; bottom:5px; }
+  .stage.done .ll-hud, .stage.done .ll-timer, .stage.done .stage-tip{ display:none; }
+
+  /* 演示 */
+  .ll-demo{
+    position:relative; width:min(44vh,340px); aspect-ratio:1/1;
+    display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);
+    padding:10px;                       /* 四边留出通道：演示里也走外面 */
+    border-radius:16px; background:radial-gradient(120% 120% at 50% 0%, #1b2542, #0e1428 74%);
+    box-shadow:inset 0 0 0 2px #2b3a5f;
+  }
+  .ll-demo .ll-cell{ padding:0; }
+  .ll-demo .ll-tile{ width:calc(100% - 10px); height:calc(100% - 10px); font-size:56px; }
+  .ll-demo svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; opacity:0; transition:opacity .25s; }
+  .ll-demo svg.on{ opacity:1; }
+  .ll-demo svg polyline{ fill:none; stroke:#ffe08a; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="btnFull" class="ghost">全屏</button>
+    <button id="btnDemo" class="ghost">演示</button>
+    <button id="btnNext" class="ghost">换一组</button>
+    <button id="btnRank" class="ghost">排行榜</button>
+    <div class="title"><h1></h1></div>
+    <div class="ctrl"><span id="status">先选姓名，再点格子上的「点击准备」</span></div>
+  </header>
+  <main id="boards"></main>
+</div>
+
+<div id="demo">
+  <div class="demo-box">
+    <div class="demo-title">玩法演示</div>
+    <div id="demoStage"></div>
+    <div class="demo-tip" id="demoTip">两张一样的动物，中间的路要绕得过去</div>
+    <div class="demo-foot">
+      <button id="demoReplay" class="ghost">重播</button>
+      <button id="demoClose" class="primary">知道了，开始玩</button>
+    </div>
+  </div>
+</div>
+
+<div id="boardLayer">
+  <div class="board-box">
+    <h3>排行榜 · 全部名次</h3>
+    <div class="rank-tabs" id="rankTabs"><button data-tab="all" class="on">全部班级</button></div>
+    <div class="rank-head" id="rankHead"></div>
+    <div class="rank-list" id="rankList"></div>
+    <div class="rank-pager" id="rankPager"></div>
+    <div class="board-foot">
+      <span id="rankNote"></span>
+      <button id="rankRefresh" class="ghost">刷新</button>
+      <button id="rankClose" class="primary">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // 动物按「远看也能分」排：第一关六种颜色形状差最大，第三关才上相近的
+  const SETS = {
+    6: ['🐶', '🐼', '🐸', '🐧', '🐷', '🦉'],
+    9: ['🐶', '🐼', '🐸', '🐧', '🐷', '🦉', '🐱', '🐮', '🐵'],
+    18: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧', '🦉']
+  };
+
+  // 三关：棋盘固定 6×6，难度靠「同种动物出现几张」拉开
+  const CFG = [
+    { kinds: 6,  ms: 90000,  tip: '两张一样的动物，最多拐两个弯就能连上' },
+    { kinds: 9,  ms: 120000, tip: '动物变多了，先看两头能不能连上' },
+    { kinds: 18, ms: 160000, tip: '每种只有一对，看准了再点' }
+  ];
+  const N = 6, NG = N + 2, NCELL = N * N, PAIRS = NCELL / 2;
+
+  let plans = null;
+  const q = (p, sel) => p.panel.querySelector(sel);
+
+  /* ---------- 生成牌堆：四人同一副，难度一致 ---------- */
+  function shuffleIn(a, rng) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  /* 每人自己打乱位置：动物种类与每种张数都一样，位置不同，避免互报坐标 */
+  function shuffleOwn(src) {
+    const a = src.slice();
+    for (let t = 0; t < 40; t++) {
+      shuffleIn(a, Math.random);
+      if (hasAny(layoutVals(a))) break;
+    }
+    return a;
+  }
+
+  function buildPlans() {
+    const seed = Math.floor(Math.random() * 900000) + 1000;
+    return CFG.map((c, k) => {
+      const rng = Shell.mulberry32(seed + k * 7919);
+      const kinds = SETS[c.kinds].slice();
+      const per = PAIRS / c.kinds;                      // 3 对 / 2 对 / 1 对
+      const cards = [];
+      kinds.forEach((em, ki) => { for (let t = 0; t < per * 2; t++) cards.push(ki); });
+      shuffleIn(cards, rng);
+      let guard = 0;
+      while (guard++ < 40 && !hasAny(layoutVals(cards))) shuffleIn(cards, rng);
+      return { cards: cards, kinds: kinds };
+    });
+  }
+
+  /* ---------- 连通判定：最多两个折点，可以走棋盘外一圈 ---------- */
+  function layoutVals(cards) {
+    const v = Array.from({ length: NG }, () => new Array(NG).fill(0));
+    for (let i = 0; i < cards.length; i++) {
+      if (cards[i] == null) continue;
+      v[Math.floor(i / N) + 1][i % N + 1] = cards[i] + 1;
+    }
+    return v;
+  }
+  function pathIn(v, a, b) {
+    const isEmp = (r, c) => (r === a.r && c === a.c) || (r === b.r && c === b.c) || v[r][c] === 0;
+    const clear = (r1, c1, r2, c2) => {
+      if (r1 === r2) {
+        const s = Math.min(c1, c2), e = Math.max(c1, c2);
+        for (let c = s + 1; c < e; c++) if (!isEmp(r1, c)) return false;
+        return true;
+      }
+      if (c1 === c2) {
+        const s = Math.min(r1, r2), e = Math.max(r1, r2);
+        for (let r = s + 1; r < e; r++) if (!isEmp(r, c1)) return false;
+        return true;
+      }
+      return false;
+    };
+    if ((a.r === b.r || a.c === b.c) && clear(a.r, a.c, b.r, b.c)) return [[a.r, a.c], [b.r, b.c]];
+    for (const t of [{ r: a.r, c: b.c }, { r: b.r, c: a.c }]) {
+      if (!isEmp(t.r, t.c)) continue;
+      if (clear(a.r, a.c, t.r, t.c) && clear(t.r, t.c, b.r, b.c)) return [[a.r, a.c], [t.r, t.c], [b.r, b.c]];
+    }
+    for (let r = 0; r < NG; r++) {
+      if (!isEmp(r, a.c) || !isEmp(r, b.c)) continue;
+      if (clear(a.r, a.c, r, a.c) && clear(r, a.c, r, b.c) && clear(r, b.c, b.r, b.c))
+        return [[a.r, a.c], [r, a.c], [r, b.c], [b.r, b.c]];
+    }
+    for (let c = 0; c < NG; c++) {
+      if (!isEmp(a.r, c) || !isEmp(b.r, c)) continue;
+      if (clear(a.r, a.c, a.r, c) && clear(a.r, c, b.r, c) && clear(b.r, c, b.r, b.c))
+        return [[a.r, a.c], [a.r, c], [b.r, c], [b.r, b.c]];
+    }
+    return null;
+  }
+  function hasAny(v) {
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        const a = v[i + 1][j + 1];
+        if (!a) continue;
+        for (let r = i; r < N; r++) {
+          for (let c = (r === i ? j + 1 : 0); c < N; c++) {
+            if (v[r + 1][c + 1] !== a) continue;
+            if (pathIn(v, { r: i + 1, c: j + 1 }, { r: r + 1, c: c + 1 })) return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /* ---------- 画面 ---------- */
+  function paintCells(p) {
+    if (!p.cardEls) p.cardEls = [...p.boardEl.querySelectorAll('.ll-cell')];
+    p.cardEls.forEach((el, i) => {
+      const t = p.cards ? p.cards[i] : null;
+      el.querySelector('.ll-tile').textContent = (t != null && p.kinds) ? p.kinds[t] : '';
+      el.classList.toggle('gone', !!(p.gone && p.gone[i]));
+      el.classList.remove('sel', 'bad', 'pop');
+    });
+    drawMini(p);
+  }
+
+  /* 准备阶段先摆一副看着像的牌，模糊之后和别的小游戏一样有画面 */
+  function previewBoard(p) {
+    const cards = [];
+    SETS[6].forEach((em, ki) => { for (let t = 0; t < 6; t++) cards.push(ki); });
+    shuffleIn(cards, Math.random);
+    p.cards = cards;
+    p.kinds = SETS[6];
+    p.gone = new Array(NCELL).fill(false);
+    paintCells(p);
+  }
+
+  function paintHud(p, leftMs) {
+    const left = Math.max(0, PAIRS - p.pairsThisRound);
+    if (p.lastPairs !== left) {
+      p.lastPairs = left;
+      const el = q(p, '.ll-left');
+      if (el) el.textContent = left;
+    }
+    const sec = leftMs == null
+      ? Math.max(0, Math.ceil((CFG[p.round].ms - (p.roundT0 ? (performance.now() - p.roundT0) : 0)) / 1000))
+      : Math.max(0, Math.ceil(leftMs / 1000));
+    if (p.lastLeft !== sec) {
+      p.lastLeft = sec;
+      const el = q(p, '.ll-remain');
+      if (el) el.textContent = sec;
+      const tm = q(p, '.ll-timer');
+      if (tm) tm.classList.toggle('low', sec <= 10);
+    }
+    if (p.lastMiss !== p.miss) {
+      p.lastMiss = p.miss;
+      const el = q(p, '.ll-miss');
+      if (el) el.textContent = p.miss;
+    }
+    p.segs.forEach((d, k) => {
+      const st = (k < p.round || (p.roundEnded && k === p.round)) ? ' done'
+        : (k === p.round ? ' now' : '');
+      d.className = 'seg' + st;
+    });
+    const rl = q(p, '.round-label');
+    if (rl) rl.textContent = '第 ' + (p.round + 1) + '/' + CFG.length + ' 关';
+  }
+
+  function showTip(p, text, ms) {
+    const tip = q(p, '.stage-tip');
+    if (!tip) return;
+    tip.textContent = text;
+    tip.style.color = '#ffd166';
+    clearTimeout(p.tipTimer);
+    p.tipTimer = setTimeout(() => {
+      tip.textContent = CFG[p.round].tip;
+      tip.style.color = '';
+    }, ms || 2600);
+  }
+
+  /* 上方同步棋盘：盘上有什么就画什么，连线与选中都跟着走 */
+  function drawMini(p) {
+    const cv = p.mirror, m = p.mSize;
+    if (!cv || !m || !p.cards) return;
+    const ctx = p.mctx;
+    const ch = Math.round(m * 0.045);          // 四边通道，和下面的盘一致
+    const cell = (m - ch * 2) / N;
+    const corner = Math.min(cell * 0.22, 10);
+    ctx.clearRect(0, 0, m, m);
+    ctx.fillStyle = '#0f1428';
+    ctx.fillRect(0, 0, m, m);
+    for (let i = 0; i < NCELL; i++) {
+      const r = Math.floor(i / N), c = i % N;
+      const x = ch + c * cell + cell * 0.06, y = ch + r * cell + cell * 0.06;
+      const w = cell * 0.88;
+      const gone = !!(p.gone && p.gone[i]);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, w, corner); else ctx.rect(x, y, w, w);
+      ctx.fillStyle = gone ? '#141b33' : '#1b2544';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, cell * 0.045);
+      ctx.strokeStyle = p.sel === i ? '#ffd166' : (gone ? '#232c49' : '#34405e');
+      ctx.stroke();
+      if (!gone && p.kinds && p.cards[i] != null) {
+        ctx.font = Math.round(cell * 0.6) + 'px "Segoe UI Emoji","Apple Color Emoji",system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.kinds[p.cards[i]], x + w / 2, y + w / 2 + cell * 0.015);
+      }
+    }
+    const path = p.miniPath;
+    if (path && path.length) {
+      const px = v => v <= 0 ? ch / 2 : (v >= NG - 1 ? m - ch / 2 : ch + (v - 0.5) * cell);
+      ctx.lineWidth = Math.max(2, m * 0.016);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#ffe08a';
+      ctx.shadowColor = '#ffd166';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      path.forEach(([r, c], k) => {
+        const X = px(c), Y = px(r);
+        k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+      });
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  function drawPath(p, path) {
+    const cv = p.canvas;
+    if (!cv) return;
+    const W = p.side || p.boardEl.clientWidth;
+    if (!W) return;
+    const pad = p.pad || 0;
+    const cell = (W - pad * 2) / N;
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    cv.style.width = W + 'px';
+    cv.style.height = W + 'px';
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(W * dpr);
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, W);
+    // 棋盘内走格心，出界（0 或 NG-1，即外圈通道）就走通道中线
+    const px = v => v <= 0 ? pad / 2 : (v >= NG - 1 ? W - pad / 2 : pad + (v - 0.5) * cell);
+    const pts = path.map(([r, c]) => [px(c), px(r)]);
+    g.lineWidth = Math.max(3, W * 0.013);
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    g.strokeStyle = '#ffe08a';
+    g.shadowColor = '#ffd166';
+    g.shadowBlur = 16;
+    g.beginPath();
+    pts.forEach(([x, y], k) => { k ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+    cv.style.opacity = '1';
+    p.miniPath = path;
+    drawMini(p);
+    clearTimeout(p.lineFade);
+    p.lineFade = setTimeout(() => {
+      cv.style.opacity = '0';
+      p.miniPath = null;
+      drawMini(p);
+    }, 280);
+  }
+
+  function reflow(p) {
+    const idxs = [], types = [];
+    p.gone.forEach((gone, i) => { if (!gone) { idxs.push(i); types.push(p.cards[i]); } });
+    for (let t = 0; t < 40; t++) {
+      shuffleIn(types, Math.random);
+      idxs.forEach((ix, k) => { p.cards[ix] = types[k]; });
+      p.vals = layoutVals(p.gone.map((g, i) => (g ? null : p.cards[i])));
+      if (hasAny(p.vals)) break;
+    }
+    p.reflowCount = (p.reflowCount || 0) + 1;
+    paintCells(p);
+    showTip(p, '没有能连的了，重新排一次');
+  }
+
+  function startRound(p, k) {
+    p.round = k;
+    p.roundEnded = false;
+    p.roundT0 = performance.now();
+    p.pairsThisRound = 0;
+    p.lock = false;
+    p.sel = -1;
+    p.cards = shuffleOwn(plans[k].cards);
+    p.kinds = plans[k].kinds;
+    p.gone = new Array(NCELL).fill(false);
+    p.vals = layoutVals(p.cards);
+    p.lastPairs = -1; p.lastLeft = -1; p.lastMiss = -1;
+    if (p.canvas) p.canvas.style.opacity = '0';
+    paintCells(p);
+    const tip = q(p, '.stage-tip');
+    if (tip) { tip.textContent = CFG[k].tip; tip.style.color = ''; }
+    paintHud(p);
+  }
+
+  function endRound(p) {
+    if (p.roundEnded) return;
+    p.roundEnded = true;
+    p.sel = -1;
+    p.lock = true;
+    if (p.canvas) p.canvas.style.opacity = '0';
+    if (p.round < CFG.length - 1) {
+      p.panel.classList.remove('flash'); void p.panel.offsetWidth; p.panel.classList.add('flash');
+      setTimeout(() => {
+        if (p.finished) return;
+        startRound(p, p.round + 1);
+      }, 520);
+    } else {
+      paintHud(p);
+      Shell.finish(p);
+    }
+  }
+
+  function clickCell(p, i) {
+    if (!Shell.isPlaying() || p.finished || p.roundEnded || p.lock) return;
+    if (!p.cards || p.gone[i]) return;
+    if (p.sel === i) {
+      p.sel = -1;
+      p.cardEls[i].classList.remove('sel');
+      return;
+    }
+    if (p.sel < 0) {
+      p.sel = i;
+      p.cardEls[i].classList.add('sel');
+      return;
+    }
+    const a = p.sel, b = i;
+    if (p.cards[a] !== p.cards[b]) {          // 动物不同：改选新的那一张
+      p.cardEls[a].classList.remove('sel');
+      p.sel = b;
+      p.cardEls[b].classList.add('sel');
+      return;
+    }
+    const path = pathIn(p.vals, { r: Math.floor(a / N) + 1, c: a % N + 1 }, { r: Math.floor(b / N) + 1, c: b % N + 1 });
+    if (!path) {                               // 一样的动物，但路被堵住
+      p.miss++;
+      paintHud(p);
+      p.cardEls[a].classList.add('bad');
+      p.cardEls[b].classList.add('bad');
+      setTimeout(() => {
+        p.cardEls[a].classList.remove('bad');
+        p.cardEls[b].classList.remove('bad');
+      }, 360);
+      showTip(p, '两张一样，但中间的格子挡住了 —— 换个方向绕');
+      return;
+    }
+    p.sel = -1;
+    p.cardEls[a].classList.remove('sel');
+    drawPath(p, path);
+    p.gone[a] = p.gone[b] = true;
+    p.pairsThisRound++;
+    p.pairs++;
+    p.lock = true;
+    p.cardEls[a].classList.add('pop');
+    p.cardEls[b].classList.add('pop');
+    paintHud(p);
+    setTimeout(() => {
+      p.cardEls[a].classList.add('gone');
+      p.cardEls[b].classList.add('gone');
+      p.cardEls[a].classList.remove('pop');
+      p.cardEls[b].classList.remove('pop');
+      p.vals = layoutVals(p.gone.map((g, ix) => (g ? null : p.cards[ix])));
+      p.lock = false;
+      if (p.pairsThisRound >= PAIRS) endRound(p);
+      else if (!hasAny(p.vals)) reflow(p);
+    }, 320);
+  }
+
+  Shell.init({
+    game: 'lianlian',
+    title: '动物连连看',
+    subtitle: '3 关 · 6×6 · 两张一样的动物连起来',
+    rounds: 3,
+    metric: 'time',
+    boardClass: 'll-board',
+    readyTip: '先选姓名，再点「点击准备」',
+    listEmpty: '三关打完显示本局名次',
+    rankNote: '每人只取最快一次',
+
+    rankHead: ['名次', '姓名', '班级', '通关关数', '消除', '连不上', '用时', '日期'],
+    rankCols: '46px 1fr 92px 66px 66px 78px 96px 148px',
+
+    stageHtml: () => `
+      <div class="ll-mirrorbox"><canvas class="ll-mirror"></canvas></div>
+      <div class="ll-hud">还剩 <b class="ll-left">18</b> 对</div>
+      <div class="ll-timer">本关 <b class="ll-remain">90</b> 秒 · 连不上 <span class="ll-miss">0</span> 次</div>
+      <div class="stage-tip">两张一样的动物，最多拐两个弯就能连上</div>`,
+
+    boardHtml: () => Array.from({ length: NCELL }, (_, i) =>
+      `<div class="ll-cell" data-i="${i}"><div class="ll-tile"></div></div>`
+    ).join(''),
+
+    fit: p => {
+      p.pathIn = pathIn; p.hasAny = hasAny; p.layoutVals = layoutVals;   // 便于规则自检
+      const wrap = p.panel.querySelector('.boardwrap');
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      const coverH = 92;            // 底部留给「点击准备」
+      // 棋盘边长固定：所有人数都同一盘，成绩才可比；上方还要留同步盘的位置
+      const side = Math.round(Math.max(150, Math.min(w - 8, h - coverH - 300, 360)));
+      const pad = Math.max(12, Math.round(side * 0.05));
+      p.side = side;
+      p.pad = pad;
+      p.boardEl.style.width = side + 'px';
+      p.boardEl.style.height = side + 'px';
+      p.boardEl.style.marginBottom = coverH + 'px';
+      p.boardEl.style.setProperty('--pad', pad + 'px');
+      p.boardEl.style.setProperty('--fs', Math.round((side - pad * 2) / N * 0.56) + 'px');
+      const stageH = Math.max(300, h - coverH - side);
+      p.stage.style.height = stageH + 'px';
+      // 上方同步棋盘：和下面的盘同盘面，缩一份放大给后排看
+      p.mirror = p.mirror || p.stage.querySelector('canvas.ll-mirror');
+      if (p.mirror) {
+        p.mctx = p.mctx || p.mirror.getContext('2d');
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const m = Math.max(110, Math.min(Math.round(side * 0.92), Math.round(stageH * 0.62)));
+        p.mSize = m;
+        p.mirror.style.width = m + 'px';
+        p.mirror.style.height = m + 'px';
+        p.mirror.width = Math.round(m * dpr);
+        p.mirror.height = Math.round(m * dpr);
+        p.mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (!p.mirrorObs) {
+          const syncBlur = () => p.mirror.classList.toggle('hide-layout', p.boardEl.classList.contains('hide-layout'));
+          p.mirrorObs = new MutationObserver(syncBlur);
+          p.mirrorObs.observe(p.boardEl, { attributes: true, attributeFilter: ['class'] });
+          syncBlur();
+        }
+        drawMini(p);
+      }
+
+      if (!p.canvas) {
+        const cv = document.createElement('canvas');
+        cv.className = 'll-line';
+        p.boardEl.appendChild(cv);
+        p.canvas = cv;
+      }
+      if (!p.cardEls) p.cardEls = [...p.boardEl.querySelectorAll('.ll-cell')];
+      p.cardEls.forEach((el, i) => {
+        if (el.dataset.bound) return;
+        el.dataset.bound = '1';
+        el.addEventListener('pointerdown', e => { e.preventDefault(); clickCell(p, i); drawMini(p); });
+      });
+    },
+
+    start: p => {
+      if (!plans) plans = buildPlans();
+      p.score = 0; p.pairs = 0; p.miss = 0; p.reflowCount = 0;
+      p.finished = false; p.roundEnded = false; p.lock = false; p.sel = -1;
+      startRound(p, 0);
+    },
+
+    tick: p => {
+      if (p.finished || p.roundEnded) return;
+      const left = CFG[p.round].ms - (performance.now() - p.roundT0);
+      if (left <= 0) { endRound(p); return; }
+      paintHud(p, left);
+    },
+
+    reset: p => {
+      plans = null;
+      p.score = 0; p.pairs = 0; p.miss = 0; p.reflowCount = 0; p.round = 0;
+      p.roundEnded = false; p.lock = false; p.sel = -1;
+      p.pairsThisRound = 0;
+      p.cards = null;
+      p.gone = new Array(NCELL).fill(false);
+      if (p.canvas) p.canvas.style.opacity = '0';
+      previewBoard(p);
+      p.segs.forEach((d, k) => { d.className = 'seg' + (k === 0 ? ' now' : ''); });
+      const rl = q(p, '.round-label');
+      if (rl) rl.textContent = '第 1/3 关';
+      p.lastPairs = -1; p.lastLeft = -1; p.lastMiss = -1;
+      const tip = q(p, '.stage-tip');
+      if (tip) { tip.textContent = CFG[0].tip; tip.style.color = ''; }
+      paintHud(p);
+    },
+
+    finishInfo: p => ({
+      b1: `第 ${p.rank} 名`,
+      b2: Shell.fmt(p.finishTime),
+      b3: `消除 ${p.pairs} 对 · 连不上 ${p.miss} 次`
+    }),
+
+    scoreText: p => Shell.fmt(p.finishTime),
+
+    detail: p => ({ score: p.pairs, hit: p.pairs, miss: p.miss }),
+
+    rankRow: (r, no, mask) => `
+      <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
+      <div class="rank-name"><span class="nm">${Shell.esc(mask ? Shell.maskName(r.name) : r.name)}</span>${mask ? '' : Shell.teacherTag(r.name, no)}</div>
+      <div class="rank-class">${Shell.esc(r.cls)}</div>
+      <div class="rank-rounds">${r.rounds || '—'} 关</div>
+      <div class="rank-miss">${r.hit == null ? '—' : r.hit + ' 对'}</div>
+      <div class="rank-miss">${r.miss == null ? '—' : r.miss}</div>
+      <div class="rank-time">${r.ms ? Shell.fmt(r.ms) : '—'}</div>
+      <div class="rank-date">${Shell.dateFull(r.at)}</div>`,
+
+    demo: {
+      interval: 1500,
+      build: el => {
+        // 两张熊猫在同一行、中间被挡住：左右走不通，只能从上面外面绕，拐两个弯
+        const grid = [['🐼', '🐧', '🐼'], ['🐶', '🐱', '🐶'], ['🐶', '🐱', '🐶']];
+        el.innerHTML = '<div class="ll-demo">'
+          + grid.flat().map(g => `<div class="ll-cell"><div class="ll-tile">${g}</div></div>`).join('')
+          + '<svg viewBox="0 0 100 100"><polyline points="23.3,23.3 23.3,5 76.7,5 76.7,23.3"/></svg>'
+          + '</div>';
+      },
+      paint: (el, tipEl, step) => {
+        const box = el.querySelector('.ll-demo');
+        if (!box) return;
+        const cells = [...box.querySelectorAll('.ll-cell')];
+        const line = box.querySelector('svg');
+        cells.forEach(c => c.classList.remove('sel', 'gone'));
+        line.classList.remove('on');
+        const k = step <= 0 ? 0 : ((step - 1) % 3) + 1;
+        if (k === 1) {
+          cells[0].classList.add('sel');
+          tipEl.textContent = '先点一张，看它有没有另一张一样的';
+        } else if (k === 2) {
+          cells[0].classList.add('sel'); cells[2].classList.add('sel');
+          line.classList.add('on');
+          tipEl.textContent = '中间被挡住了，就从上面外面绕过去';
+        } else {
+          cells[0].classList.add('gone'); cells[2].classList.add('gone');
+          tipEl.textContent = '路通了，两张一起消失 —— 最多拐两个弯';
+        }
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

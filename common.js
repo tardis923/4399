@@ -340,9 +340,16 @@
     }
   }
 
+  function updateHallBtn() {
+    const prep = app.phase === 'ready';
+    const allDone = app.players.length > 0 && app.players.every(p => p.finished);
+    hallBtn.style.display = (prep || allDone) ? '' : 'none';
+    hallBtn.title = allDone ? '本组已结束，可回大厅' : '';
+  }
+
   function applyPhaseVisual() {
     const prep = app.phase === 'ready';
-    hallBtn.style.display = prep ? '' : 'none';
+    updateHallBtn();
     app.players.forEach(p => {
       p.cover.style.display = prep ? '' : 'none';
       if (cfg.blurOnReady === false) p.boardEl.classList.remove('hide-layout');
@@ -396,6 +403,7 @@
     p.stage.classList.add('done');
     p.boardEl.classList.add('dimmed');
     updateBoardList();
+    updateHallBtn();
     saveScore(p);
     uploadScore(p);
   }

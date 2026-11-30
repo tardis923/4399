@@ -386,11 +386,12 @@
 
   @media (max-width:1600px){
     .cab{ flex:0 0 400px; width:400px; }
+    .hall{ width:min(1296px,97vw); }
     .brand h1{ font-size:42px; }
   }
   /* ---------- 大厅：一次一台机台，大图 + 三个榜，左右翻页 ---------- */
   .hall{
-    position:relative; z-index:2; width:min(1760px,97vw); padding:4px 0 0; margin-block:auto;
+    position:relative; z-index:2; width:min(1416px,97vw); padding:4px 0 0; margin-block:auto;
     display:flex; flex-direction:column; align-items:center; gap:12px;
   }
   .stage{ position:relative; width:100%; }
@@ -543,9 +544,22 @@
   .nav:hover{ color:#fff; border-color:var(--cyan); box-shadow:0 0 24px rgba(46,230,255,.45); }
   .nav-prev{ margin:0 16px 0 0; } .nav-next{ margin:0 0 0 16px; }
 
-  .thumbs{ display:flex; gap:10px; justify-content:center; align-items:flex-end; }
+  .thumbs{ display:flex; gap:10px; align-items:flex-end; width:100%; flex:0 0 auto; }
+  .thumbrail{
+    flex:1 1 auto; min-width:0; display:flex; gap:10px; align-items:flex-end;
+    overflow-x:auto; overflow-y:hidden; padding:8px 2px 2px;
+    scroll-behavior:smooth; scrollbar-color:rgba(120,190,255,.42) rgba(255,255,255,.06);
+    -webkit-overflow-scrolling:touch;
+  }
+  .thumbrail::-webkit-scrollbar{ height:12px; }
+  .thumbrail::-webkit-scrollbar-track{ background:rgba(255,255,255,.06); border-radius:6px; }
+  .thumbrail::-webkit-scrollbar-thumb{
+    background:rgba(120,190,255,.42); border-radius:6px;
+    border:2px solid transparent; background-clip:padding-box;
+  }
+  .thumbrail::-webkit-scrollbar-thumb:hover{ background:rgba(120,190,255,.62); background-clip:padding-box; }
   .thumb{
-    width:150px; height:104px; border-radius:12px; overflow:hidden; cursor:pointer; padding:0;
+    width:150px; flex:0 0 150px; height:104px; border-radius:12px; overflow:hidden; cursor:pointer; padding:0;
     background:#0a1120; border:1px solid rgba(255,255,255,.14); display:flex; flex-direction:column;
     transition:.18s; position:relative;
   }
@@ -553,7 +567,8 @@
   .thumb .art{ position:absolute; inset:0; }
   .thumb span{
     font-family:var(--font); font-size:13px; letter-spacing:.5px; color:#a9bce4;
-    padding:4px 0 6px; text-align:center; background:rgba(255,255,255,.035); white-space:nowrap;
+    padding:4px 3px 6px; text-align:center; background:rgba(255,255,255,.035);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
   .thumb:hover{ border-color:rgba(120,190,255,.5); transform:translateY(-2px); }
   .thumb.on{
@@ -683,7 +698,7 @@ const GAMES = [
     </svg>`
   },
   {
-    id: 'panji', title: '盘迹', en: 'TILE TRAIL', color: '#6f8cff', crgb: '111,140,255',
+    id: 'panji', title: '哈密顿路径', en: 'HAMILTON PATH', color: '#6f8cff', crgb: '111,140,255',
     tag: '路线规划', desc: '按住「起」沿相邻格拖过去，点亮所有格子：红格不能踩、紫格同号成对传送、绿格留给最后。八关盘面横竖换着来、缺角各不相同，难度一样。',
     href: 'panji.html', art: 'pj', rounds: 8, strip: true,
     icon: `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
@@ -707,6 +722,11 @@ const GAMES = [
     id: 'flip', title: '翻牌记忆', en: 'MEMORY FLIP', color: '#4fd1c5', crgb: '79,209,197',
     tag: '记忆力', desc: '翻开两张一样的就配成一对。三关 4×4、4×5、6×6 逐关加大。',
     href: 'flip.html', art: 'fl', rounds: 3, strip: true
+  },
+  {
+    id: 'lianlian', title: '动物连连看', en: 'ANIMAL LINK', color: '#ffb84d', crgb: '255,184,77',
+    tag: '观察力', desc: '点两张一样的动物，中间的格子挡着就绕到外面接上，最多拐两个弯。三关都是 6×6，动物种类逐关变多。',
+    href: 'lianlian.html', art: 'll', rounds: 3, strip: true
   }
 ];
 
@@ -805,7 +825,7 @@ function artHtml(kind){
       </svg></div></div>`;
   }
   if (kind === 'pj'){
-    // 盘迹：7×5 不规则盘（右上缺一块），走到一半（起/终 + 红障碍 + 紫传送）
+    // 走满全盘：7×5 不规则盘（右上缺一块），走到一半（起/终 + 红障碍 + 紫传送）
     const AW = 7, AH = 5, CC = 12.2;
     const X0 = (100 - AW * CC) / 2, Y0 = (100 - AH * CC) / 2 + 2;
     const holes = [[4, 0], [5, 0], [6, 0]];
@@ -864,6 +884,33 @@ function artHtml(kind){
       <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
         <rect width="100" height="100" fill="#101a30"/>
         ${cells}
+      </svg></div></div>`;
+  }
+  if (kind === 'll'){
+    // 动物连连看：6×6 盘面，两只熊猫从左边绕一圈连上
+    const LN = 6, LCS = 12.4;
+    const X0 = (100 - LN * LCS) / 2;
+    const cen = k => X0 + k * LCS + LCS / 2;
+    const animals = {
+      '0,0': '🐼', '5,5': '🐼', '1,1': '🐶', '2,0': '🐸', '3,1': '🐧',
+      '4,0': '🐷', '0,3': '🐵', '4,3': '🐱', '2,4': '🐻'
+    };
+    let cells = '';
+    for (let r = 0; r < LN; r++) for (let c = 0; c < LN; c++) {
+      const em = animals[c + ',' + r] || '';
+      const lit = em === '🐼';
+      cells += `<rect x="${X0 + c * LCS + .3}" y="${X0 + r * LCS + .3}" width="${LCS - .6}" height="${LCS - .6}" rx="1.5"
+        fill="${lit ? '#25375f' : '#1b2544'}" stroke="${lit ? '#ffd166' : '#34405e'}" stroke-width="${lit ? 1.1 : .6}"/>`
+        + (em ? `<text x="${cen(c)}" y="${cen(r)}" text-anchor="middle" dominant-baseline="central"
+          font-size="${(LCS * .62).toFixed(1)}" font-family="Segoe UI Emoji,Apple Color Emoji,sans-serif">${em}</text>` : '');
+    }
+    const edge = X0 - LCS * 0.52;
+    return `<div class="art"><div class="shot-in">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+        <rect width="100" height="100" fill="#0e1526"/>
+        ${cells}
+        <polyline points="${cen(0)},${cen(0)} ${edge},${cen(0)} ${edge},${cen(5)} ${cen(5)},${cen(5)}"
+          fill="none" stroke="#ffe08a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>
       </svg></div></div>`;
   }
   if (kind === 'mz'){
@@ -975,18 +1022,34 @@ document.getElementById('hall').innerHTML =
    </div>
    <div class="thumbs">
      <button class="nav nav-prev" data-nav="-1" aria-label="上一个">‹</button>
-     ${THUMBS}
+     <div class="thumbrail">${THUMBS}</div>
      <button class="nav nav-next" data-nav="1" aria-label="下一个">›</button>
    </div>`;
 
 let curSlide = 0;
+/* 让当前缩略图停在滚动区正中，翻台时自动跟着走 */
+function focusThumb(k){
+  const rail = document.querySelector('.thumbrail');
+  if (!rail) return;
+  const el = rail.querySelectorAll('.thumb')[k];
+  if (!el) return;
+  const want = el.offsetLeft - (rail.clientWidth - el.offsetWidth) / 2;
+  rail.scrollLeft = Math.min(Math.max(0, want), rail.scrollWidth - rail.clientWidth);
+}
 function goSlide(i){
   const len = GAMES.length;
   curSlide = ((i % len) + len) % len;
   document.querySelectorAll('.slide').forEach((el, k) => el.classList.toggle('on', k === curSlide));
   document.querySelectorAll('.thumbs .thumb').forEach((el, k) => el.classList.toggle('on', k === curSlide));
+  focusThumb(curSlide);
   loadRank(GAMES[curSlide]);
 }
+/* 鼠标滚轮在缩略图上也能横向推 */
+document.addEventListener('wheel', e => {
+  const rail = e.target.closest('.thumbrail');
+  if (!rail) return;
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)){ rail.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive:false });
 document.getElementById('hall').addEventListener('click', e => {
   const nav = e.target.closest('.nav');
   if (nav){ goSlide(curSlide + Number(nav.dataset.nav)); return; }

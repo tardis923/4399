@@ -346,6 +346,7 @@
     hallBtn.style.display = (prep || allDone) ? '' : 'none';
     hallBtn.title = allDone ? '本组已结束，可回大厅' : '';
   }
+  setInterval(updateHallBtn, 600);   // 兜底：不管哪个游戏用什么方式结束，都能露出来
 
   function applyPhaseVisual() {
     const prep = app.phase === 'ready';
@@ -629,16 +630,22 @@
   }
 
   /* ---------------- 姓名 / 名单 ---------------- */
+  /* 名单清洗：去掉空项、纯数字/纯符号这类明显无效的条目（比如测试时留下的 2、3、4） */
+  function cleanList(a) {
+    return (Array.isArray(a) ? a : [])
+      .map(x => String(x == null ? '' : x).trim())
+      .filter(n => n && n.length <= 12 && !/^[0-9\s.,、:：;；\-_+/\\|]+$/.test(n));
+  }
   const NAMES_KEY = 'jz_names_' + (CLASS_CODE || 'home');
   const TS_KEY = 'jz_names_ts_' + (CLASS_CODE || 'home');
   function getNames() {
-    try { const a = JSON.parse(localStorage.getItem(NAMES_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+    try { return cleanList(JSON.parse(localStorage.getItem(NAMES_KEY) || '[]')); }
     catch (e) { return []; }
   }
   function writeNames(a) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(a)); } catch (e) { } }
   var ROSTER_EMBED = {"三（1）":["曹可馨","方宇航","冯蒙易","冯佩灵","韩嘉旭","胡海锋","胡浩铭","胡昕宇","黄沐阳","黄欣宇","江玉竹","曾楚轩","蒋东耀","黎明皓","李思雯","刘溪","刘雨曦","刘昱迪","潘嘉奕","潘诗怡","邱锦瀚","邱紫钰","陈紫怡","史涵麟","汤玉龙","汪以初","王浩睿","吴则勉","熊玺耀","严茹玉","杨佳玉","姚天佑","袁卿冉","程舒雯","占峻辰","张嘉毅","钟一玲","朱婧婕","王诗涵","赵婧彤","胡俊林","金歆恬","董宸浩","都柏楠","杜言蹊","范家乐","方沐尧","刘锦诚"],"三（2）":["王文涛","胡唯昆","钟婉晴","徐佳雯","董锦滨","张嘉乐","范君瑞","徐木海","刘圣强","冯子浩","汪炎彬","黄雨烽","余光祥","朱佳志","高彩权","万智轩","石任哲","汪皓宁","余乐轩","张宗旭","李璧霖","洪豫轩","郭丹尼","冯凯睿","叶圣淦","汪诗琪","张莹雪","江欣然","余晨妍","曹芷怡","张芯悦","程思颖","陈梓萱","张唯一","许婉萍","余诗曼","刘子妤","周林溪","曹凌嫣","赫若菱","范梓琳","杜林彤","吴琳桐","邵佳琪","汪之晟","万思琪"],"四（1）":["王雪","张宇皓","金筱晶","胡振宇","李建欢","王昱翔","叶志远","黄诗颖","程安俊","陈凯阳","余志文","邵逸晨","彭语芯","胡梓欣","王子诺","王可馨","江政宇","叶宇轩","童浩宇","郭陈一墨","宋哲熙","江欣璐","邵鸣权","孙皓轩","刘亦妮","梁逸帆","王子妤","李佳怡","吴悠","柳雨薇","肖忻怡","蒋月霖","张柯蕊","张涵睿","占梓豪","周瑞谦","詹瑾瑶","柳子墨","戴恩佐","鄢睿伊","洪成宇","余佑泽","陈乐之","王梓诺"],"四（2）":["陈逸轩","陈宇皓","杜芸汐","范语楠","韩俊旭","黄铭昊","金益辉","李匡羽","李祖俊","刘非凡","刘昭琳","马一顺","全佳彤","沈舒妍","盛书磊","汪孝贤","王辰硕","文新宇","吴烨辰","吴奕墨","熊朗财","徐佳怡","徐伟强","徐泽轩","杨丹青","叶辰夕","于泽辉","余凌睿","余学伟","余艺菲","余子荀","喻梓妍","张云菲","郑智璇","朱承浩","朱志凌","吴静瑶","查祖衡","徐诗诗","廖俊泽","邱晗陌"],"五（1）":["张琳琅","刘书玥","童艺","徐可","胡欧伊","曹振翔","张训榜","盛煜城","余润昇","曹懿歌","汪妮","欧阳靖雪","金安然","聂子轩","王博文","李诗谊","刘振昊","江晨昊","张学骞","李可欣","刘雨桐","曲冠杰","程月源","胡锦程","吴晨玉","杨晓杰","王家阳","宁璟天","张溢晨","江钰璐","项宇彤","陈怡岚","向馨晨","叶瑞雅","方斯可","周宇扬","汪梓涵","胡靖宇","廖苏航","叶芳琪","徐盛乐"],"五（2）":["陈羽菲","邱勇盛","邹诺希","林诗雨","王梓彤","刘文锦","吴艾丽","高紫荌","江依婷","喻梓萌","朱语嫣","钟婉莹","郑春钒","陈亦泽","曾海亿","刘圣雨","段子轩","段子昆","邹令航","郝若晴","余浩宇","张美琪","程语恬","戴铭杰","朱景辰","徐若熙","朱婧婵","冯雨嘉","叶世雅","刘骏熙","万浩丁","冯可馨","邱锦妍","徐宸轩","杨瑜萱","刘苏航","黄雨晴","汪紫蕊","徐雨欣","余佑涵","吴享振"],"六（1）":["余昊萱","韩蕙筠","喻俊尧","詹子玉","涂瑜熙","刘永诚","刘永信","吴静怡","韩思佳","汤梦琦","张晨馨","江子梦","叶欣阳","胡佳怡","徐若曦","邓语轩","余艾妮","阮宝毅","杨易可","吴文祥","彭哲瀚","周子祺","吕子康","董梓琛","任俊洁","陆一凡","梁梦瑶","高乐颜","史思敏","项子疆","朱雨麒","江青阳","马馨萍","周年瑞","钟梓洋","杨馨晨","王嘉钰","彭圣棋","段依晨","余雅君","张沁媛","冯唐启","程子腾","余晨雪","胡华睿","董梓豪","冯雨轩","曾思微","刘轩","余萌萌","单美琴","李雨晨","盛子怡","胡明慧","朱子成","汪欣阳","叶浩铭","徐琴","徐峻熙","朱宗伟","李宗远","洪子默","王熙诺","刘若曦"]};
   function normCls(s){
-    return String(s == null ? '' : s).replace(/\s+/g, '')
+    return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase()
       .replace(/（/g, '(').replace(/）/g, ')').replace(/班$/, '');
   }
   function pickRoster(j, c) {
@@ -651,22 +658,29 @@
   }
   async function syncRoster() {
     if (!CLASS_CODE) return;
+    let txt = '';
     try {
       const r = await fetch('roster.json', { cache: 'no-store' });
-      if (!r.ok) return;
-      const j = await r.json();
-      const arr = pickRoster(j, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
-      if (!arr.length) return;
-      const localTs = Number(localStorage.getItem(TS_KEY)) || 0;
-      const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
-      if (localTs && srvTs && localTs > srvTs && getNames().length) return;
-      writeNames(arr);
+      if (!r.ok) { window.__ROSTER_ERR = 'net'; return; }
+      txt = await r.text();
     } catch (e) {
+      window.__ROSTER_ERR = 'net';
       if (location.protocol === 'file:') {        // 双击本地文件打开时，浏览器不许读 roster.json，用页面内置预览名单
-        const em = pickRoster(ROSTER_EMBED, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+        const em = cleanList(pickRoster(ROSTER_EMBED, CLASS_CODE)).slice(0, 120);
         if (em.length) writeNames(em);
       }
+      return;
     }
+    let j;
+    try { j = JSON.parse(String(txt).replace(/^\uFEFF/, '').trim()); }
+    catch (e) {
+      /* 文件被改坏（比如末尾多了一段对象）时，别静默留着旧名单，要让老师看见 */
+      window.__ROSTER_ERR = 'bad-json';
+      return;
+    }
+    const arr = cleanList(pickRoster(j, CLASS_CODE)).slice(0, 120);
+    window.__ROSTER_ERR = arr.length ? '' : 'no-class';
+    writeNames(arr);          // 服务器说了算：有名单就覆盖，没这个班就清空本地旧名单
   }
 
   function openNamePop(p) {
@@ -714,7 +728,12 @@
     const pages = Math.max(1, Math.ceil(names.length / size));
     if (!(p.namePage >= 0) || p.namePage > pages - 1) p.namePage = 0;
     if (!names.length) {
-      list.innerHTML = `<div class="namepop-empty">还没有本班名单。<br>请老师更新网站上的 roster.json</div>`;
+      const err = window.__ROSTER_ERR;
+      const msg = err === 'bad-json' ? '服务器上的 roster.json 格式坏了（不是有效 JSON）。<br>请老师修好后重新上传'
+        : err === 'no-class' ? '服务器名单里没有本班（' + (CLASS_CODE || '未指定班级') + '）。<br>请老师检查 roster.json 里的班级写法'
+        : err === 'net' ? '这次没读到名单，检查网络后再点一次姓名格子'
+        : '还没有本班名单。<br>请老师更新网站上的 roster.json';
+      list.innerHTML = `<div class="namepop-empty">${msg}</div>`;
     } else {
       const start = p.namePage * size;
       list.innerHTML = names.slice(start, start + size).map(nm => {

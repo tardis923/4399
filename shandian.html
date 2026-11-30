@@ -692,6 +692,7 @@ function nextRound(p) {
 
 function finishPlayer(p) {
   p.finished = true;
+  syncHallBtn();
   p.finishTime = Math.round(performance.now() - app.t0);
   p.rank = app.players.filter(q => q.finished).length;
   p.timeEl.textContent = fmt(p.finishTime);
@@ -726,9 +727,19 @@ function updateBoardList() {
 }
 
 // ---------- 准备 → 倒计时 → 开始 ----------
+/* 回游戏厅：准备阶段露出，本组全部走完也露出（开赛中藏起来，避免误按） */
+function syncHallBtn(){
+  const hb = document.getElementById('btnHall');
+  if (!hb) return;
+  const prep = app.phase === 'ready';
+  const allDone = app.players.length > 0 && app.players.every(p => p.finished);
+  hb.style.display = (prep || allDone) ? '' : 'none';
+}
+setInterval(syncHallBtn, 600);
+
 function applyPhaseVisual() {
   const prep = app.phase === 'ready';
-  const hb = document.getElementById('btnHall'); if (hb) hb.style.display = prep ? '' : 'none'; // 开赛后藏起来，避免误按
+  syncHallBtn();
   app.players.forEach(p => {
     p.cover.style.display = prep ? '' : 'none';
     p.gridEl.classList.toggle('hide-layout', prep);
@@ -1223,15 +1234,18 @@ async function syncRoster() {
   try {
     const r = await fetch('roster.json', { cache: 'no-store' });
     if (!r.ok) return;
+    window.__ROSTER_ERR = '';
     const j = await r.json();
-    const arr = pickRoster(j, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
-    if (!arr.length) return;
+    const arr = pickRoster(j, CLASS_CODE).map(x => String(x).trim())
+      .filter(n => n && n.length <= 12 && !/^[0-9\s.,、:：;；\-_+/\\|]+$/.test(n)).slice(0, 120);
+    if (!arr.length) { writeNames([]); window.__ROSTER_ERR = 'no-class'; return; }
     // 本机改过、而且比服务器文件新，就保留本机的；但本机是空的就别挡（否则清空后再也读不回来）
     const localTs = Number(localStorage.getItem(TS_KEY)) || 0;
     const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
     if (localTs && srvTs && localTs > srvTs && getNames().length) return;
     writeNames(arr);
   } catch (e) {
+    window.__ROSTER_ERR = /JSON/i.test(String(e && e.message)) ? 'bad-json' : 'net';
     if (location.protocol === 'file:') {          // 双击本地文件打开时，浏览器不许读 roster.json，用页面内置预览名单
       const em = pickRoster(ROSTER_EMBED, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
       if (em.length) writeNames(em);
@@ -1290,7 +1304,8 @@ function renderNamePop(p) {
   const pages = Math.max(1, Math.ceil(names.length / size));
   if (!(p.namePage >= 0) || p.namePage > pages - 1) p.namePage = 0;
   if (!names.length) {
-    list.innerHTML = `<div class="namepop-empty">还没有本班名单。<br>请老师更新网站上的 roster.json</div>`;
+    const __err = window.__ROSTER_ERR;
+    list.innerHTML = `<div class="namepop-empty">${__err === 'bad-json' ? '服务器上的 roster.json 格式坏了（不是有效 JSON）。<br>请老师修好后重新上传' : __err === 'no-class' ? '服务器名单里没有本班（' + (CLASS_CODE || '未指定班级') + '）。<br>请老师检查 roster.json 里的班级写法' : __err === 'net' ? '这次没读到名单，检查网络后再点一次姓名格子' : '还没有本班名单。<br>请老师更新网站上的 roster.json'}</div>`;
   } else {
     const start = p.namePage * size;
     list.innerHTML = names.slice(start, start + size).map(nm => {

@@ -1217,8 +1217,10 @@ async function syncRoster(force, retried){
     if (force) paintCnt('roster.json 内容不是有效 JSON（可能是编码或格式被改坏）。<br>用记事本另存为 UTF-8 后再上传');
     return;
   }
-  const arr = pickRoster(j, cls).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+  const arr = pickRoster(j, cls).map(x => String(x).trim())
+    .filter(n => n && n.length <= 12 && !/^[0-9\s.,、:：;；\-_+/\\|]+$/.test(n)).slice(0, 120);
   if (!arr.length){
+    try { localStorage.removeItem(NK(cls)); } catch (e) { }   // 服务器没有这个班，就别留本机旧名单
     if (force){
       const keys = Array.isArray(j) ? [] : Object.keys(j.classes || j).filter(k => k !== 'classes');
       paintCnt('服务器名单里没有「' + escHtml(cls) + '」这个班。' + (keys.length

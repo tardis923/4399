@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>迷宫走线 · 四人同屏</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* ---------- 迷宫专用 ---------- */
+  .mz-board{
+    display:grid; padding:0; border-radius:14px; overflow:hidden; background:#0b1220;
+    box-shadow:inset 0 0 0 2px #365a92, 0 14px 30px #0009;
+    touch-action:none; cursor:pointer;
+  }
+  .mz-cell{
+    position:relative; box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+    background:#0f1a2c; transition:background .12s linear;
+  }
+  .mz-cell .tag{ font-weight:900; font-size:clamp(12px,1.7vh,20px); opacity:.95; }
+  .mz-cell.start{ background:#123a2a; }
+  .mz-cell.start .tag{ color:#8ff0a8; }
+  .mz-cell.exit{ background:#3a2c0d; }
+  .mz-cell.exit .tag{ color:#ffd166; }
+  .mz-cell.on{ background:#13291f; }
+  .mz-cell.on::before{
+    content:''; position:absolute; inset:0; margin:auto; width:26%; height:26%; border-radius:50%;
+    background:#6ff0b459; box-shadow:0 0 8px #38e08c44;
+  }
+  .mz-cell.cur{ background:#12293c; }
+  .mz-cell.cur .tag{ opacity:.1; }
+  .mz-cell.cur::after{
+    content:''; position:absolute; inset:0; margin:auto; width:62%; height:62%; border-radius:50%; z-index:3;
+    background:radial-gradient(circle at 34% 26%, #ffffff 0%, #b9ffd6 26%, #3ce58e 62%, #0d9a54 100%);
+    box-shadow:0 0 0 3px rgba(255,255,255,.94), 0 0 18px 5px rgba(60,229,142,.55), 0 6px 12px rgba(0,0,0,.5);
+    animation:mzBob 1.05s ease-in-out infinite alternate;
+  }
+  @keyframes mzBob{
+    from{ transform:translateY(-9%) scale(.95); }
+    to{ transform:translateY(9%) scale(1.05); }
+  }
+  .mz-tools{ pointer-events:auto; display:flex; justify-content:center; }
+  .mz-tools button{
+    font-size:14px; font-weight:700; padding:6px 16px; border-radius:10px;
+    color:#9fb4ff; border:1px solid #3f56a0; background:#1a2240dd;
+  }
+  /* 时间字号比公用样式小一档，HUD 让出空间给棋盘 */
+  .panel .time{ font-size:clamp(38px,6vh,66px); }
+  /* 演示用 */
+  .mz-demo{ width:min(40vh,330px); height:min(40vh,330px); border-radius:12px; }
+  .mz-demo .mz-cell .tag{ font-size:11px; }
+  .mz-demo .mz-cell.cur::after{ box-shadow:0 0 0 2px rgba(255,255,255,.9), 0 0 10px 3px rgba(60,229,142,.5); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="btnFull" class="ghost">全屏</button>
+    <button id="btnDemo" class="ghost">演示</button>
+    <button id="btnNext" class="ghost">换一组</button>
+    <button id="btnRank" class="ghost">排行榜</button>
+    <div class="title"><h1></h1></div>
+    <div class="ctrl"><span id="status">先选姓名，再点格子上的「点击准备」</span></div>
+  </header>
+  <main id="boards"></main>
+</div>
+
+<div id="demo">
+  <div class="demo-box">
+    <div class="demo-title">玩法演示</div>
+    <div id="demoStage"></div>
+    <div class="demo-tip" id="demoTip">点相邻的格子走过去，撞墙走不动</div>
+    <div class="demo-foot">
+      <button id="demoReplay" class="ghost">重播</button>
+      <button id="demoClose" class="primary">知道了，开始玩</button>
+    </div>
+  </div>
+</div>
+
+<div id="boardLayer">
+  <div class="board-box">
+    <h3>排行榜 · 全部名次</h3>
+    <div class="rank-tabs" id="rankTabs"><button data-tab="all" class="on">全部班级</button></div>
+    <div class="rank-head" id="rankHead"></div>
+    <div class="rank-list" id="rankList"></div>
+    <div class="rank-pager" id="rankPager"></div>
+    <div class="board-foot">
+      <span id="rankNote"></span>
+      <button id="rankRefresh" class="ghost">刷新</button>
+      <button id="rankClose" class="primary">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // 三关：7×7 → 9×9 → 11×11，都是走到右下角的「终」
+  const ROUNDS = [{ n: 9, minLen: 46 }, { n: 11, minLen: 64 }, { n: 13, minLen: 88 }];
+  const WALL = '2.5px solid #6d93c9';
+  const NO_WALL = '2.5px solid transparent';
+
+  let mazes = null;     // mazes[关][座位] = {cells,path,len}
+  let genSession = '';  // 同一局只生成一次，四人拿到的难度标尺一致
+
+  function ensureMazes() {
+    if (genSession !== Shell.app.sessionId) {
+      mazes = buildMazes();
+      genSession = Shell.app.sessionId;
+    }
+  }
+
+  /* ---------------- 生成迷宫（深度优先，保证连通） ---------------- */
+  function genMaze(n, seed) {
+    const rng = Shell.mulberry32(seed);
+    const cells = [];
+    for (let r = 0; r < n; r++) {
+      const row = [];
+      for (let c = 0; c < n; c++) row.push({ u: 1, d: 1, l: 1, r: 1, seen: 0 });
+      cells.push(row);
+    }
+    const dirs = [[-1, 0, 'u', 'd'], [1, 0, 'd', 'u'], [0, -1, 'l', 'r'], [0, 1, 'r', 'l']];
+    const stack = [[0, 0]];
+    cells[0][0].seen = 1;
+    while (stack.length) {
+      const cur = stack[stack.length - 1];
+      const r = cur[0], c = cur[1];
+      const open = [];
+      for (let i = 0; i < 4; i++) {
+        const d = dirs[i];
+        const nr = r + d[0], nc = c + d[1];
+        if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+        if (cells[nr][nc].seen) continue;
+        open.push([nr, nc, d[2], d[3]]);
+      }
+      if (!open.length) { stack.pop(); continue; }
+      const pick = open[Math.floor(rng() * open.length)];
+      cells[r][c][pick[2]] = 0;
+      cells[pick[0]][pick[1]][pick[3]] = 0;
+      cells[pick[0]][pick[1]].seen = 1;
+      stack.push([pick[0], pick[1]]);
+    }
+    return cells;
+  }
+
+  // BFS 求最短通路，同一关用同一路径长度做难度标尺
+  function solvePath(cells, n) {
+    const key = (r, c) => r * 100 + c;
+    const prev = new Map();
+    const start = [0, 0], end = [n - 1, n - 1];
+    prev.set(key(0, 0), null);
+    const q = [start];
+    let found = false;
+    while (q.length) {
+      const cur = q.shift();
+      if (cur[0] === end[0] && cur[1] === end[1]) { found = true; break; }
+      const cell = cells[cur[0]][cur[1]];
+      const nb = [];
+      if (!cell.u && cur[0] > 0) nb.push([cur[0] - 1, cur[1]]);
+      if (!cell.d && cur[0] < n - 1) nb.push([cur[0] + 1, cur[1]]);
+      if (!cell.l && cur[1] > 0) nb.push([cur[0], cur[1] - 1]);
+      if (!cell.r && cur[1] < n - 1) nb.push([cur[0], cur[1] + 1]);
+      for (let i = 0; i < nb.length; i++) {
+        const k = key(nb[i][0], nb[i][1]);
+        if (prev.has(k)) continue;
+        prev.set(k, cur);
+        q.push(nb[i]);
+      }
+    }
+    if (!found) return [start];
+    const path = [];
+    let cur = end;
+    while (cur) { path.push(cur); cur = prev.get(key(cur[0], cur[1])); }
+    path.reverse();
+    return path;
+  }
+
+  /* 每关先产一批迷宫（最短通路过短的丢掉，避免一开局就走完），
+     再挑出「同一路径长度」的若干张分给各座位 —— 迷宫结构各不相同，难度一致。 */
+  function buildMazes() {
+    return ROUNDS.map((rc, ci) => {
+      const n = rc.n, minLen = rc.minLen;
+      const pool = [];
+      for (let i = 0; i < 160; i++) {
+        const cells = genMaze(n, Math.floor(Math.random() * 1000000));
+        const path = solvePath(cells, n);
+        const len = path.length - 1;
+        if (len >= minLen) pool.push({ cells, path, len });
+      }
+      if (!pool.length) { // 极端情况兜底
+        const cells = genMaze(n, 20260101 + ci);
+        const path = solvePath(cells, n);
+        pool.push({ cells, path, len: path.length - 1 });
+      }
+      // 出现最多的路径长度 = 本关标尺
+      const cnt = {};
+      pool.forEach(o => { cnt[o.len] = (cnt[o.len] || 0) + 1; });
+      let best = pool[0].len, bestN = 0;
+      Object.keys(cnt).forEach(k => { if (cnt[k] > bestN) { bestN = cnt[k]; best = +k; } });
+      const need = Shell.playerCount || 4;
+      const same = pool.filter(o => o.len === best);
+      const pick = same.length >= need ? same.slice(0, need)
+        : pool.slice().sort((a, b) => Math.abs(a.len - best) - Math.abs(b.len - best)).slice(0, need);
+      const list = pick.map(o => ({ cells: o.cells, path: o.path, len: o.len }));
+      while (list.length < need) {
+        const k = list[list.length - 1];
+        list.push({ cells: k.cells, path: k.path, len: k.len });
+      }
+      return list;
+    });
+  }
+
+  /* ---------------- 渲染与移动 ---------------- */
+  const q = (p, sel) => p.panel.querySelector(sel);
+
+  function renderMaze(p) {
+    const n = ROUNDS[p.round].n;
+    p.n = n;
+    const mz = p.maze;
+    p.boardEl.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
+    p.boardEl.style.gridTemplateRows = 'repeat(' + n + ',1fr)';
+    p.boardEl.innerHTML = '';
+    p.cellEls = [];
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < n; r++) {
+      const row = [];
+      for (let c = 0; c < n; c++) {
+        const d = document.createElement('div');
+        d.className = 'mz-cell';
+        const cell = mz.cells[r][c];
+        d.style.borderTop = cell.u ? WALL : NO_WALL;
+        d.style.borderBottom = cell.d ? WALL : NO_WALL;
+        d.style.borderLeft = cell.l ? WALL : NO_WALL;
+        d.style.borderRight = cell.r ? WALL : NO_WALL;
+        if (r === 0 && c === 0) { d.classList.add('start'); d.innerHTML = '<span class="tag">起</span>'; }
+        else if (r === n - 1 && c === n - 1) { d.classList.add('exit'); d.innerHTML = '<span class="tag">终</span>'; }
+        frag.appendChild(d);
+        row.push(d);
+      }
+      p.cellEls.push(row);
+    }
+    p.boardEl.appendChild(frag);
+    p.pos = [0, 0];
+    p.cellEls[0][0].classList.add('cur', 'on');
+  }
+
+  function paintHud(p) {
+    if (p.lastSteps !== p.steps) {
+      p.lastSteps = p.steps;
+      const el = q(p, '.mz-steps'); if (el) el.textContent = p.steps;
+    }
+    p.segs.forEach((d, k) => { d.className = 'seg' + (k < p.round ? ' done' : k === p.round ? ' now' : ''); });
+    const rl = q(p, '.mz-round');
+    if (rl) rl.textContent = '第 ' + (p.round + 1) + '/' + ROUNDS.length + ' 关 · ' + p.n + '×' + p.n;
+  }
+
+  function move(p, r, c) {
+    if (!Shell.isPlaying() || p.finished || p.roundDone) return;
+    const n = p.n;
+    if (r < 0 || c < 0 || r >= n || c >= n) return;
+    const cr = p.pos[0], cc = p.pos[1];
+    if (r === cr && c === cc) return;
+    if (Math.abs(r - cr) + Math.abs(c - cc) !== 1) return;   // 只能走相邻格
+    const cell = p.maze.cells[cr][cc];
+    if (r < cr && cell.u) return;
+    if (r > cr && cell.d) return;
+    if (c < cc && cell.l) return;
+    if (c > cc && cell.r) return;
+
+    p.cellEls[cr][cc].classList.remove('cur');
+    p.cellEls[cr][cc].classList.add('on');
+    p.pos = [r, c];
+    p.steps++;
+    const el = p.cellEls[r][c];
+    el.classList.add('on', 'cur');
+    paintHud(p);
+    if (r === n - 1 && c === n - 1) endRound(p);
+  }
+
+  function backToStart(p) {
+    if (!Shell.isPlaying() || p.finished || p.roundDone) return;
+    p.cellEls.forEach(row => row.forEach(el => el.classList.remove('cur', 'on')));
+    p.pos = [0, 0];
+    p.cellEls[0][0].classList.add('cur', 'on');
+  }
+
+  function startRound(p, k) {
+    p.round = k;
+    p.roundDone = false;
+    p.maze = mazes[k][p.i];
+    renderMaze(p);
+    p.lastSteps = -1;
+    paintHud(p);
+    const tip = q(p, '.stage-tip');
+    if (tip) tip.textContent = k === 0 ? '点相邻的格子走，撞墙走不动' : k === 1 ? '迷宫变大了，路口更多' : '最难一关，注意死胡同';
+  }
+
+  function endRound(p) {
+    p.roundDone = true;
+    if (p.round < ROUNDS.length - 1) {
+      p.panel.classList.remove('flash'); void p.panel.offsetWidth; p.panel.classList.add('flash');
+      startRound(p, p.round + 1);
+    } else {
+      Shell.finish(p);
+    }
+  }
+
+  Shell.init({
+    game: 'maze',
+    title: '迷宫走线',
+    subtitle: '3 关 · 9×9 → 13×13 · 走到「终」算过关',
+    rounds: 3,
+    metric: 'time',
+    boardClass: 'mz-board',
+    readyTip: '先选姓名，再点「点击准备」',
+    listEmpty: '三关走完显示本局名次',
+    rankNote: '每人只取最快一次',
+    rankHead: ['名次', '姓名', '班级', '通关关数', '通关次数', '最好成绩', '日期'],
+    rankCols: '46px 1fr 92px 80px 80px 146px 158px',
+
+    stageHtml: () => `
+      <div class="stage-info"><div class="mz-round">第 1/3 关</div><div class="left-nums">步数 <b class="mz-steps">0</b></div></div>
+      <div class="time">00:00.0</div>
+      <div class="stage-tip">点相邻的格子走，别撞墙</div>
+      <div class="mz-tools"><button class="mz-back">回到起点</button></div>`,
+
+    boardHtml: () => '',
+
+    fit: p => {
+      const wrap = p.panel.querySelector('.boardwrap');
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      const coverH = 74;
+      const side = Math.max(170, Math.min(w - 8, h - 200 - coverH));
+      p.boardEl.style.width = side + 'px';
+      p.boardEl.style.height = side + 'px';
+      p.boardEl.style.marginBottom = coverH + 'px';
+      // stage 占满棋盘以上的整块，内容垂直均分，避免中间空一大片
+      p.stage.style.height = Math.max(150, h - side - coverH - 8) + 'px';
+      p.side = side;
+      if (!p.bound) {
+        p.bound = true;
+        const hit = e => {
+          const rect = p.boardEl.getBoundingClientRect();
+          if (!rect.width) return;
+          const n = p.n || 7;
+          const c = Math.floor((e.clientX - rect.left) / (rect.width / n));
+          const r = Math.floor((e.clientY - rect.top) / (rect.height / n));
+          move(p, r, c);
+        };
+        p.boardEl.addEventListener('pointerdown', e => {
+          e.preventDefault();
+          p.dragging = true;
+          try { p.boardEl.setPointerCapture(e.pointerId); } catch (err) { }
+          hit(e);
+        });
+        p.boardEl.addEventListener('pointermove', e => { if (p.dragging) hit(e); });
+        p.boardEl.addEventListener('pointerup', () => { p.dragging = false; });
+        p.boardEl.addEventListener('pointercancel', () => { p.dragging = false; });
+        const back = q(p, '.mz-back');
+        if (back) back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); backToStart(p); });
+      }
+    },
+
+    start: p => {
+      ensureMazes();
+      p.steps = 0;
+      p.finished = false; p.roundDone = false; p.dragging = false;
+      startRound(p, 0);
+    },
+
+    tick: (p, ms) => {
+      if (p.finished || p.roundDone) return;
+      if (p.timeEl) p.timeEl.textContent = Shell.fmt(ms);
+    },
+
+    reset: p => {
+      ensureMazes();
+      p.steps = 0; p.round = 0; p.roundDone = false; p.dragging = false;
+      p.maze = mazes[0][p.i];
+      renderMaze(p);
+      p.lastSteps = -1;
+      paintHud(p);
+      if (p.timeEl) p.timeEl.textContent = '00:00.0';
+      const tip = q(p, '.stage-tip');
+      if (tip) tip.textContent = '点相邻的格子走，别撞墙';
+    },
+
+    finishInfo: p => ({
+      b1: '第 ' + p.rank + ' 名',
+      b2: Shell.fmt(p.finishTime),
+      b3: '总步数 ' + p.steps
+    }),
+
+    scoreText: p => Shell.fmt(p.finishTime),
+
+    detail: p => ({ steps: p.steps }),
+
+    rankRow: (r, no, mask) => `
+      <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
+      <div class="rank-name"><span class="nm">${Shell.esc(mask ? Shell.maskName(r.name) : r.name)}</span>${mask ? '' : Shell.teacherTag(r.name, no)}</div>
+      <div class="rank-class">${Shell.esc(r.cls)}</div>
+      <div class="rank-miss">${r.rounds}</div>
+      <div class="rank-miss">${r.runs || 1}</div>
+      <div class="rank-time">${Shell.fmtPrecise(r.ms)}</div>
+      <div class="rank-date">${Shell.dateFull(r.at)}</div>`,
+
+    demo: {
+      interval: 260,
+      build: el => {
+        const n = 9;
+        const cells = genMaze(n, 20261128);
+        const path = solvePath(cells, n);
+        el.innerHTML = '';
+        const grid = document.createElement('div');
+        grid.className = 'mz-board mz-demo';
+        grid.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
+        grid.style.gridTemplateRows = 'repeat(' + n + ',1fr)';
+        const els = [];
+        for (let r = 0; r < n; r++) {
+          const row = [];
+          for (let c = 0; c < n; c++) {
+            const d = document.createElement('div');
+            d.className = 'mz-cell';
+            const cell = cells[r][c];
+            d.style.borderTop = cell.u ? WALL : NO_WALL;
+            d.style.borderBottom = cell.d ? WALL : NO_WALL;
+            d.style.borderLeft = cell.l ? WALL : NO_WALL;
+            d.style.borderRight = cell.r ? WALL : NO_WALL;
+            if (r === 0 && c === 0) { d.classList.add('start'); d.innerHTML = '<span class="tag">起</span>'; }
+            else if (r === n - 1 && c === n - 1) { d.classList.add('exit'); d.innerHTML = '<span class="tag">终</span>'; }
+            grid.appendChild(d);
+            row.push(d);
+          }
+          els.push(row);
+        }
+        el.appendChild(grid);
+        el._path = path;
+        el._els = els;
+      },
+      paint: (el, tipEl, step) => {
+        const path = el._path || [];
+        const els = el._els || [];
+        if (!path.length || !els.length) return;
+        els.forEach(row => row.forEach(d => d.classList.remove('cur', 'on')));
+        const i = Math.min(step, path.length - 1);
+        for (let k = 0; k <= i; k++) els[path[k][0]][path[k][1]].classList.add('on');
+        els[path[i][0]][path[i][1]].classList.add('cur');
+        if (step === 0) tipEl.textContent = '点相邻的格子走，墙挡着就走不过去';
+        else if (i >= path.length - 1) tipEl.textContent = '走到「终」就过关，三关算总时间';
+        else tipEl.textContent = '顺着通路走，走进死胡同也能退回来';
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -34,8 +34,9 @@
   button.primary{background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border-color:#6ea8ff;}
   button.ghost{padding:7px 13px; font-size:14px; background:linear-gradient(180deg,#2b3358,#1d2340); border-color:#3f4a78;}
   button.warn{background:linear-gradient(180deg,#a33f3f,#7c2a2a); border-color:#e07474;}
-  #boards{flex:1; display:grid; grid-template-columns:repeat(4,1fr); gap:12px; min-height:0;}
+  #boards{flex:1; display:flex; flex-wrap:nowrap; gap:12px; min-height:0; align-items:stretch; justify-content:center;}
   .panel{
+      width:calc((100% - 36px) / 4); max-width:none; flex:0 0 auto;
     background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
     border-radius:18px; padding:7px 10px 3px; display:flex; flex-direction:column; min-height:0; min-width:0;
     position:relative; overflow:hidden;
@@ -95,7 +96,7 @@
   .stage.cd .namerow, .stage.done .namerow{ display:none; }
   .chip{width:clamp(40px,6.2vh,60px); height:clamp(40px,6.2vh,60px); border-radius:50%; border:3px solid rgba(255,255,255,.35); box-shadow:0 6px 18px #0006;}
   .stage-tip{font-size:13px; color:#6b749b; letter-spacing:1px;}
-  .stage.tight .stage-tip, .stage.tight .stage-colors{display:none;}
+  .stage.tight .stage-tip, .stage.tight .stage-colors, .stage.tight .mirrorbox{display:none;}
   .stage.done .prog, .stage.done .stage-colors, .stage.done .stage-tip, .stage.done .stage-info, .stage.done .mirrorbox{display:none;}
   .stage.done{justify-content:flex-start; padding-top:clamp(6px,2vh,20px);}
   .ready-btn{
@@ -170,6 +171,7 @@
   .namepop.show{ display:flex; }
   .namepop-head{ display:flex; align-items:center; justify-content:space-between; padding:0 2px 6px; }
   .namepop-head span{ font-size:var(--np-head,17px); color:#b9c6f5; font-weight:800; letter-spacing:1px; }
+  .namepop-head .np-sub{ font-style:normal; font-size:calc(var(--np-btn,15px) * .84); color:#7c86ad; font-weight:600; margin-left:8px; letter-spacing:0; }
   .namepop-head button{ font-size:var(--np-btn,15px); padding:4px 10px; border-radius:8px; }
   .namepop-list{
     flex:1; min-height:0; overflow-y:auto; display:grid; gap:var(--np-gap,6px); align-content:start;
@@ -192,13 +194,10 @@
   }
   .namepop-pager button:disabled{ opacity:.32; }
   .namepop-pager span{ font-size:var(--np-btn,15px); color:#9fb4ff; font-weight:700; min-width:58px; text-align:center; }
-  .namepop-own{ flex:0 0 auto; display:flex; gap:6px; margin-top:5px; }
-  .namepop-own input{
-    flex:1; min-width:0; font-family:inherit; font-size:var(--np-btn,15px); padding:5px 8px; border-radius:9px;
-    background:#10152a; border:1px solid #3f4d80; color:#e8ecff;
-  }
-  .namepop-own button{ font-size:var(--np-btn,15px); padding:5px 10px; border-radius:9px; }
-  .badge .b3{ font-size:15px; font-weight:600; color:#9fb4ff; }
+  .namepop-tip{
+    flex:0 0 auto; margin-top:5px; font-size:calc(var(--np-btn,15px) * .92);
+    color:#8790b8; line-height:1.5; text-align:center;
+  }  .badge .b3{ font-size:15px; font-weight:600; color:#9fb4ff; }
 
   .rank-list{ display:flex; flex-direction:column; gap:6px; overflow-y:auto; min-height:0; flex:1 1 auto; touch-action:pan-y; }
   .rank-pager{ display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; padding:2px 0; }
@@ -240,10 +239,12 @@
   }
   #boardLayer.show, #nameLayer.show{ display:flex; }
   .board-box, .name-box{
-    display:flex; flex-direction:column; gap:12px; width:min(1060px,94vw); max-height:88vh;
+    display:flex; flex-direction:column; gap:12px; width:min(1060px,94vw);
     padding:18px 22px 16px; border-radius:22px; background:linear-gradient(180deg,#1c2549,#141a30);
     border:1px solid #3f4d80; box-shadow:0 26px 70px #000c;
   }
+  .board-box{ height:88vh; }
+  .name-box{ max-height:88vh; }
   .board-box h3, .name-box h3{ margin:0; font-size:24px; letter-spacing:3px; color:#dfe8ff; }
   /* 弹窗要盖在首页入口层之上 */
   #boardLayer, #nameLayer{ z-index:70; }
@@ -280,6 +281,7 @@
 </style>
 </head>
 <body>
+<button id="btnHall" style="position:fixed;left:16px;bottom:16px;z-index:45;font-size:15px;font-weight:800;letter-spacing:1px;padding:10px 18px;border-radius:12px;color:#cfe0ff;background:linear-gradient(180deg,#2b3358,#1d2340);border:1px solid #4b5f96;box-shadow:0 8px 22px #0009;cursor:pointer" onclick="var c=(new URLSearchParams(location.search)).get('c');location.href='index.html'+(c?'?c='+encodeURIComponent(c):'')">← 回游戏厅</button>
 <div id="app">
   <header>
     <button id="btnFull" class="ghost">全屏</button>
@@ -706,14 +708,13 @@ function makePlayer(i) {
       <canvas class="board"></canvas>
       <div class="cover"><button class="ready-btn">点击准备</button></div>
       <div class="namepop">
-        <div class="namepop-head"><span>选择自己的姓名</span><button class="ghost namepop-x">关闭</button></div>
+        <div class="namepop-head"><span>选择自己的姓名<i class="np-sub">名单由老师维护</i></span><button class="ghost namepop-x">关闭</button></div>
         <div class="namepop-list"></div>
         <div class="namepop-pager">
           <button class="pg-prev">上一页</button>
           <span class="pg-info">第 1 / 1 页</span>
           <button class="pg-next">下一页</button>
         </div>
-        <div class="namepop-own"><input placeholder="找不到？在这里输入" maxlength="12"><button>确定</button></div>
       </div>
     </div>`;
   boardsEl.appendChild(panel);
@@ -752,11 +753,6 @@ function makePlayer(i) {
     openNamePop(p);
   });
   p.namePop.querySelector('.namepop-x').addEventListener('click', () => closeNamePop(p));
-  const ownInp = p.namePop.querySelector('.namepop-own input');
-  const ownOk = p.namePop.querySelector('.namepop-own button');
-  const commitOwn = () => { const v = ownInp.value.trim(); if (v) setPlayerName(p, v); };
-  ownOk.addEventListener('click', commitOwn);
-  ownInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commitOwn(); } });
   p.namePop.querySelector('.pg-prev').addEventListener('click', () => turnNamePage(p, -1));
   p.namePop.querySelector('.pg-next').addEventListener('click', () => turnNamePage(p, 1));
 
@@ -771,7 +767,7 @@ function makePlayer(i) {
 function fitCanvas(p) {
   const wrap = p.panel.querySelector('.boardwrap');
   const w = wrap.clientWidth, h = wrap.clientHeight;
-  const s = Math.max(120, Math.min(w, h));
+  const s = Math.max(120, Math.min(w, h - 96));
   p.size = s;
   p.cell = s / (p.board ? p.board.n : 5);
   p.dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -861,6 +857,7 @@ function updateLines(p) {
 // 只有"准备"阶段盖住棋盘并模糊，防止提前看题
 function applyPhaseVisual() {
   const prep = app.phase === 'ready';
+  const hb = document.getElementById('btnHall'); if (hb) hb.style.display = prep ? '' : 'none'; // 开赛后藏起来，避免误按
   app.players.forEach(p => {
     p.cover.style.display = prep ? '' : 'none';
     p.canvas.classList.toggle('hide-layout', prep);
@@ -1446,8 +1443,99 @@ btnNext.onclick = () => {
 // 学年：九月新学期改这里一个字符串即可（榜单、次数统计、写入都会跟着走）
 const SEASON = '2026-2027';
 const CLASS_CODE = (new URLSearchParams(location.search).get('c') || '').trim();
+// 本局几人：1~4，由大厅机台按钮传的 n 决定（不传就是四人）
+const PLAYER_N = Math.max(1, Math.min(4, Number(new URLSearchParams(location.search).get('n')) || 4));
 const SB_URL = 'https://ixnuxflxdthnismazwvd.supabase.co/rest/v1';
 const SB_KEY = 'sb_publishable_GZaeyxzqRbkPMy8QkV5qlA_hT8tHsWs';
+/* ---------- 待上传队列：传不上去先存本机，联网了再补 ---------- */
+var MQ = (function () {
+  var KEY = 'moa_pending_scores_v1', MAXQ = 400;
+  var read = function () {
+    try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  };
+  var write = function (a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(-MAXQ))); } catch (e) { } };
+  var idOf = function (x) { return [x.game, x.session_id, x.player_name].join('|'); };
+
+  function enqueue(payload, err) {
+    if (!payload || !payload.session_id) return read().length;
+    var list = read(), k = idOf(payload), old = null;
+    for (var i = 0; i < list.length; i++) if (idOf(list[i].payload) === k) { old = list[i]; break; }
+    if (old) { old.tries = (old.tries || 0) + 1; old.err = String(err || '').slice(0, 120); }
+    else list.push({ payload: payload, at: Date.now(), tries: 1, err: String(err || '').slice(0, 120) });
+    write(list);
+    return list.length;
+  }
+
+  // 补传前先查重：上次可能写成功但没收到响应，免得重复上榜
+  function alreadyThere(p) {
+    var q = SB_URL + '/scores?select=session_id'
+      + '&game=eq.' + encodeURIComponent(p.game)
+      + '&session_id=eq.' + encodeURIComponent(p.session_id)
+      + '&player_name=eq.' + encodeURIComponent(p.player_name) + '&limit=1';
+    return fetch(q, { headers: { apikey: SB_KEY } }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (a) { return Array.isArray(a) && a.length > 0; });
+  }
+
+  var busy = false;
+  function flush() {
+    if (busy) return Promise.resolve(0);
+    var list = read();
+    if (!list.length) return Promise.resolve(0);
+    busy = true;
+    var done = {}, fail = 0, sent = 0;
+    var chain = Promise.resolve();
+    list.forEach(function (item) {
+      chain = chain.then(function () {
+        if (fail >= 2) return;
+        return alreadyThere(item.payload).then(function (has) {
+          if (has) { done[idOf(item.payload)] = 1; return; }
+          return fetch(SB_URL + '/scores', {
+            method: 'POST',
+            headers: {
+              apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY,
+              'Content-Type': 'application/json', Prefer: 'return=minimal',
+            },
+            body: JSON.stringify(item.payload),
+          }).then(function (r) {
+            if (!r.ok) return r.text().then(function (t) { throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 100)); });
+            done[idOf(item.payload)] = 1; sent++;
+          });
+        }).catch(function (e) {
+          fail++;
+          item.tries = (item.tries || 0) + 1;
+          item.err = String(e && e.message || '').slice(0, 120);
+        });
+      });
+    });
+    return chain.then(function () {
+      write(read().filter(function (x) { return !done[idOf(x.payload)]; }));
+      busy = false;
+      if (sent) {
+        console.info('[score] 已补传 ' + sent + ' 条');
+        try {
+          [].forEach.call(document.querySelectorAll('.b3'), function (el) {
+            var t = el.textContent || '';
+            if (t.indexOf('待补榜') >= 0 || t.indexOf('联网后补榜') >= 0) {
+              el.textContent = t.replace(/已存本机，待补榜|已存本机，联网后补榜/, '已补传 ✓');
+              el.style.color = '#7be495';
+            }
+          });
+        } catch (e2) { }
+      }
+      return sent;
+    });
+  }
+
+  function count() { return read().length; }
+  return { enqueue: enqueue, flush: flush, count: count };
+})();
+window.addEventListener('online', function () { MQ.flush(); });
+setTimeout(function () { MQ.flush(); }, 2500);
+setInterval(function () { if (MQ.count()) MQ.flush(); }, 60000);
+
 
 const classTag = document.getElementById('classTag');
 const boardLayer = document.getElementById('boardLayer');
@@ -1524,9 +1612,18 @@ function setNames(a) {
 }
 
 // ---------- 名单：读服务器根目录的 roster.json（所有班一个文件） ----------
+var ROSTER_EMBED = {"三（1）":["曹可馨","方宇航","冯蒙易","冯佩灵","韩嘉旭","胡海锋","胡浩铭","胡昕宇","黄沐阳","黄欣宇","江玉竹","曾楚轩","蒋东耀","黎明皓","李思雯","刘溪","刘雨曦","刘昱迪","潘嘉奕","潘诗怡","邱锦瀚","邱紫钰","陈紫怡","史涵麟","汤玉龙","汪以初","王浩睿","吴则勉","熊玺耀","严茹玉","杨佳玉","姚天佑","袁卿冉","程舒雯","占峻辰","张嘉毅","钟一玲","朱婧婕","王诗涵","赵婧彤","胡俊林","金歆恬","董宸浩","都柏楠","杜言蹊","范家乐","方沐尧","刘锦诚"],"三（2）":["王文涛","胡唯昆","钟婉晴","徐佳雯","董锦滨","张嘉乐","范君瑞","徐木海","刘圣强","冯子浩","汪炎彬","黄雨烽","余光祥","朱佳志","高彩权","万智轩","石任哲","汪皓宁","余乐轩","张宗旭","李璧霖","洪豫轩","郭丹尼","冯凯睿","叶圣淦","汪诗琪","张莹雪","江欣然","余晨妍","曹芷怡","张芯悦","程思颖","陈梓萱","张唯一","许婉萍","余诗曼","刘子妤","周林溪","曹凌嫣","赫若菱","范梓琳","杜林彤","吴琳桐","邵佳琪","汪之晟","万思琪"],"四（1）":["王雪","张宇皓","金筱晶","胡振宇","李建欢","王昱翔","叶志远","黄诗颖","程安俊","陈凯阳","余志文","邵逸晨","彭语芯","胡梓欣","王子诺","王可馨","江政宇","叶宇轩","童浩宇","郭陈一墨","宋哲熙","江欣璐","邵鸣权","孙皓轩","刘亦妮","梁逸帆","王子妤","李佳怡","吴悠","柳雨薇","肖忻怡","蒋月霖","张柯蕊","张涵睿","占梓豪","周瑞谦","詹瑾瑶","柳子墨","戴恩佐","鄢睿伊","洪成宇","余佑泽","陈乐之","王梓诺"],"四（2）":["陈逸轩","陈宇皓","杜芸汐","范语楠","韩俊旭","黄铭昊","金益辉","李匡羽","李祖俊","刘非凡","刘昭琳","马一顺","全佳彤","沈舒妍","盛书磊","汪孝贤","王辰硕","文新宇","吴烨辰","吴奕墨","熊朗财","徐佳怡","徐伟强","徐泽轩","杨丹青","叶辰夕","于泽辉","余凌睿","余学伟","余艺菲","余子荀","喻梓妍","张云菲","郑智璇","朱承浩","朱志凌","吴静瑶","查祖衡","徐诗诗","廖俊泽","邱晗陌"],"五（1）":["张琳琅","刘书玥","童艺","徐可","胡欧伊","曹振翔","张训榜","盛煜城","余润昇","曹懿歌","汪妮","欧阳靖雪","金安然","聂子轩","王博文","李诗谊","刘振昊","江晨昊","张学骞","李可欣","刘雨桐","曲冠杰","程月源","胡锦程","吴晨玉","杨晓杰","王家阳","宁璟天","张溢晨","江钰璐","项宇彤","陈怡岚","向馨晨","叶瑞雅","方斯可","周宇扬","汪梓涵","胡靖宇","廖苏航","叶芳琪","徐盛乐"],"五（2）":["陈羽菲","邱勇盛","邹诺希","林诗雨","王梓彤","刘文锦","吴艾丽","高紫荌","江依婷","喻梓萌","朱语嫣","钟婉莹","郑春钒","陈亦泽","曾海亿","刘圣雨","段子轩","段子昆","邹令航","郝若晴","余浩宇","张美琪","程语恬","戴铭杰","朱景辰","徐若熙","朱婧婵","冯雨嘉","叶世雅","刘骏熙","万浩丁","冯可馨","邱锦妍","徐宸轩","杨瑜萱","刘苏航","黄雨晴","汪紫蕊","徐雨欣","余佑涵","吴享振"],"六（1）":["余昊萱","韩蕙筠","喻俊尧","詹子玉","涂瑜熙","刘永诚","刘永信","吴静怡","韩思佳","汤梦琦","张晨馨","江子梦","叶欣阳","胡佳怡","徐若曦","邓语轩","余艾妮","阮宝毅","杨易可","吴文祥","彭哲瀚","周子祺","吕子康","董梓琛","任俊洁","陆一凡","梁梦瑶","高乐颜","史思敏","项子疆","朱雨麒","江青阳","马馨萍","周年瑞","钟梓洋","杨馨晨","王嘉钰","彭圣棋","段依晨","余雅君","张沁媛","冯唐启","程子腾","余晨雪","胡华睿","董梓豪","冯雨轩","曾思微","刘轩","余萌萌","单美琴","李雨晨","盛子怡","胡明慧","朱子成","汪欣阳","叶浩铭","徐琴","徐峻熙","朱宗伟","李宗远","洪子默","王熙诺","刘若曦"]};
+function normCls(s){
+  return String(s == null ? '' : s).replace(/\s+/g, '')
+    .replace(/（/g, '(').replace(/）/g, ')').replace(/班$/, '');
+}
 function pickRoster(j, c) {
   if (Array.isArray(j)) return j;                              // 兼容单班数组写法
-  return (j && (j[c] || (j.classes && j.classes[c]))) || [];
+  const map = (j && (j.classes || j)) || {};
+  const key = normCls(c);
+  const hit = Object.keys(map).find(k => normCls(k) === key);
+  if (hit) return map[hit] || [];
+  return map[c] || [];
 }
 async function syncRoster() {
   if (!CLASS_CODE) return;
@@ -1541,7 +1638,12 @@ async function syncRoster() {
     const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
     if (localTs && srvTs && localTs > srvTs && getNames().length) return;
     writeNames(arr);
-  } catch (e) { }
+  } catch (e) {
+    if (location.protocol === 'file:') {          // 双击本地文件打开时，浏览器不许读 roster.json，用页面内置预览名单
+      const em = pickRoster(ROSTER_EMBED, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+      if (em.length) writeNames(em);
+    }
+  }
 }
 syncRoster();
 
@@ -1595,7 +1697,7 @@ function renderNamePop(p) {
   const pages = Math.max(1, Math.ceil(names.length / size));
   if (!(p.namePage >= 0) || p.namePage > pages - 1) p.namePage = 0;
   if (!names.length) {
-    list.innerHTML = `<div class="namepop-empty">还没有本班名单。<br>请老师打开「班级游戏厅」导入本班名单，也可以直接在下面输入。</div>`;
+    list.innerHTML = `<div class="namepop-empty">还没有本班名单。<br>请老师更新网站上的 roster.json</div>`;
   } else {
     const start = p.namePage * size;
     list.innerHTML = names.slice(start, start + size).map(nm => {
@@ -1688,8 +1790,12 @@ async function uploadScore(p) {
     if (el) { el.textContent = '成绩已上榜 ✓'; el.style.color = '#7be495'; }
   } catch (e) {
     const code = (e.message.match(/HTTP (\d+)/) || [])[1] || '';
+    const retriable = !code || code[0] === '5' || code === '408' || code === '429';
+    if (retriable) MQ.enqueue(payload, e.message);
     if (el) {
-      el.textContent = code ? '上传失败（' + code + '）' : '网络未连上，未上传';
+      el.textContent = retriable
+        ? (code ? '上传失败（' + code + '）· 已存本机，待补榜' : '网络未连上 · 已存本机，待补榜')
+        : '已记本机（' + code + '）';
       el.style.color = '#ff9f43';
     }
     console.warn('[score] upload failed:', e.message);
@@ -1874,7 +1980,7 @@ async function refreshRank() {
     updateRankNote();
   } catch (e) {
     rankListEl.innerHTML = '<div class="rank-empty">读取失败，检查一下网络</div>';
-    rankNoteEl.textContent = '';
+    rankNoteEl.textContent = MQ.count() ? ('另有 ' + MQ.count() + ' 条成绩已存本机，联网后自动补榜') : '';
   }
 }
 
@@ -1901,12 +2007,14 @@ if (!CLASS_CODE) {
   enterHomeMode();              // 不带 ?c= 时是首页：班级入口 + 总榜
 } else {
   app.players = [];
-  for (let i = 0; i < 4; i++) makePlayer(i);
+  document.getElementById('boards').style.setProperty('--cols', PLAYER_N);
+document.getElementById('boards').style.setProperty('--pmax', ({1:'880px',2:'830px',3:'660px'})[PLAYER_N] || '99999px');
+for (let i = 0; i < PLAYER_N; i++) makePlayer(i);
 
   // 先出好题并预览（准备工作），四人各自按棋盘上的「开始」就位后倒计时 3 秒
   app.phase = 'ready';
   app.sessionId = uuid();
-  app.roundSets = ROUNDS.map(r => buildRoundSet(r.k, r.n, Math.random, 4));
+  app.roundSets = ROUNDS.map(r => buildRoundSet(r.k, r.n, Math.random, PLAYER_N));
   app.players.forEach(resetPanel);
   applyPhaseVisual();
   statusEl.textContent = '先选姓名，再点棋盘上的「点击准备」';
@@ -1951,4 +2059,6 @@ app.players.forEach(p => setTimeout(() => fitCanvas(p), 0));
 </script>
 </body>
 </html>
+
+
 

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>打地鼠 · 同屏对战</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* ---------- 打地鼠专用 ---------- */
+  .wh-board{
+    display:grid; gap:9px; padding:11px; border-radius:20px;
+    background:radial-gradient(130% 130% at 50% -6%, #2f7346, #17402a 58%, #102b1c);
+    box-shadow:inset 0 0 0 2px #3a8d59, inset 0 -10px 26px #0007, 0 14px 34px #0009;
+  }
+  .wh-hole{
+    position:relative; border-radius:14px; overflow:hidden;
+    background:radial-gradient(62% 56% at 50% 94%, #07130d 38%, #16341f 100%);
+    box-shadow:inset 0 -7px 13px #0009, inset 0 3px 7px #49a86c44;
+  }
+  .wh-beast{
+    position:absolute; left:50%; bottom:-56%; width:84%; height:84%; opacity:0;
+    transform:translateX(-50%); display:flex; align-items:center; justify-content:center;
+    transition:bottom .17s cubic-bezier(.2,1.6,.4,1), opacity .14s linear;
+    pointer-events:none;
+  }
+  .wh-beast.up{ bottom:5%; opacity:1; }
+  .wh-beast svg{ width:100%; height:100%; display:block; filter:drop-shadow(0 5px 9px #0008); }
+  .wh-hole.hit{ animation:whHit .28s ease; }
+  @keyframes whHit{ 0%{transform:scale(1)} 45%{transform:scale(.93)} 100%{transform:scale(1)} }
+  .wh-float{
+    position:absolute; left:50%; top:6%; transform:translateX(-50%);
+    font-size:clamp(16px,2.4vh,24px); font-weight:900; pointer-events:none;
+    animation:whFloat .62s ease-out forwards;
+  }
+  .wh-float.good{ color:#8ff0a8; text-shadow:0 2px 10px #000a; }
+  .wh-float.bad{ color:#ff8d9a; text-shadow:0 2px 10px #000a; }
+  @keyframes whFloat{
+    0%{opacity:0; transform:translate(-50%,8px) scale(.8)}
+    28%{opacity:1}
+    100%{opacity:0; transform:translate(-50%,-30px) scale(1.12)}
+  }
+  .wh-big{
+    font-size:clamp(58px,9.4vh,116px); font-weight:900; line-height:1; color:#ffe7a3;
+    font-variant-numeric:tabular-nums; text-shadow:0 6px 22px #000a; letter-spacing:2px;
+  }
+  .wh-big i{ font-style:normal; font-size:.3em; color:#9fe6b8; margin-left:10px; letter-spacing:3px; }
+  .wh-timer{
+    font-size:clamp(20px,2.8vh,30px); font-weight:800; color:#9fd8ff; letter-spacing:1px;
+    font-variant-numeric:tabular-nums;
+  }
+  .wh-timer b{ font-size:1.28em; color:#fff3c4; }
+  .wh-score{
+    font-size:clamp(16px,2.1vh,21px); font-weight:800; color:#9fe6b8; letter-spacing:1px;
+  }
+  .wh-score b{ font-size:1.35em; color:#ffd166; font-variant-numeric:tabular-nums; }
+  /* HUD 均匀铺满面板上方，别让中间空一大块 */
+  .stage:not(.done){ justify-content:space-evenly; }
+  /* 洞口：每个格子下部一个深色椭圆，像真的地洞 */
+  .wh-hole::after{
+    content:''; position:absolute; left:12%; right:12%; bottom:1%; height:38%; z-index:3;
+    background:radial-gradient(52% 62% at 50% 100%, #07130d, #0e2417 68%, transparent 100%);
+    border-radius:50%; box-shadow:inset 0 7px 14px #000b; pointer-events:none;
+  }
+  /* 结算时只留结算框，别和分数、倒计时挤在一起 */
+  .stage.done .wh-big, .stage.done .wh-timer{ display:none; }
+  .wh-beast{ z-index:2; }
+
+  /* 演示用网格 */
+  .wh-demo-grid{
+    width:min(44vh,360px); height:min(44vh,360px);
+    display:grid; grid-template-columns:repeat(3,1fr); gap:9px; padding:10px; border-radius:18px;
+    background:radial-gradient(130% 130% at 50% -6%, #2f7346, #17402a 58%, #102b1c);
+    box-shadow:inset 0 0 0 2px #3a8d59, 0 10px 30px #0008;
+  }
+  .wh-demo-grid .wh-hole{ border-radius:12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="btnFull" class="ghost">全屏</button>
+    <button id="btnDemo" class="ghost">演示</button>
+    <button id="btnNext" class="ghost">换一组</button>
+    <button id="btnRank" class="ghost">排行榜</button>
+    <div class="title"><h1></h1></div>
+    <div class="ctrl"><span id="status">先选姓名，再点格子上的「点击准备」</span></div>
+  </header>
+  <main id="boards"></main>
+  <footer>
+    <span class="hint">每个人的节奏完全一样 · 地鼠 +10 · 敲到兔子 −10</span>
+    <div id="board-list"></div>
+    <span class="hint">空格 = 全员同时就位 · 刷新页面 = 换一套题目</span>
+  </footer>
+</div>
+
+<div id="demo">
+  <div class="demo-box">
+    <div class="demo-title">玩法演示</div>
+    <div id="demoStage"></div>
+    <div class="demo-tip" id="demoTip">地鼠冒头就敲，兔子冒头别碰</div>
+    <div class="demo-foot">
+      <button id="demoReplay" class="ghost">重播</button>
+      <button id="demoClose" class="primary">知道了，开始玩</button>
+    </div>
+  </div>
+</div>
+
+<div id="boardLayer">
+  <div class="board-box">
+    <h3>排行榜 · 全部名次</h3>
+    <div class="rank-tabs" id="rankTabs"><button data-tab="all" class="on">全部班级</button></div>
+    <div class="rank-head" id="rankHead"></div>
+    <div class="rank-list" id="rankList"></div>
+    <div class="rank-pager" id="rankPager"></div>
+    <div class="board-foot">
+      <span id="rankNote"></span>
+      <button id="rankRefresh" class="ghost">刷新</button>
+      <button id="rankClose" class="primary">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // 三关：3×3 → 4×4 → 5×5，每关 60 秒
+  const CFG = [
+    { n: 3, ms: 60000, gap: 800, life: 1000 },
+    { n: 4, ms: 60000, gap: 700, life: 900 },
+    { n: 5, ms: 60000, gap: 620, life: 850 }
+  ];
+  const BAD_RATE = 0.22;          // 兔子的比例
+  const MOLE = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+    <ellipse cx="50" cy="60" rx="34" ry="32" fill="#9a6433"/>
+    <ellipse cx="50" cy="60" rx="34" ry="32" fill="none" stroke="#6b4420" stroke-width="2.5" opacity=".55"/>
+    <ellipse cx="50" cy="74" rx="24" ry="17" fill="#f3dcc0"/>
+    <circle cx="37" cy="50" r="6.4" fill="#241a12"/>
+    <circle cx="63" cy="50" r="6.4" fill="#241a12"/>
+    <circle cx="39" cy="48" r="2" fill="#fff" opacity=".85"/>
+    <circle cx="65" cy="48" r="2" fill="#fff" opacity=".85"/>
+    <ellipse cx="50" cy="63" rx="8.5" ry="6" fill="#f59aa8"/>
+    <rect x="45.5" y="70" width="4" height="9" rx="2" fill="#fff"/>
+    <rect x="50.5" y="70" width="4" height="9" rx="2" fill="#fff"/>
+  </svg>`;
+  const BUNNY = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+    <ellipse cx="36" cy="26" rx="8.5" ry="20" fill="#f3f5ff" transform="rotate(-9 36 26)"/>
+    <ellipse cx="64" cy="26" rx="8.5" ry="20" fill="#f3f5ff" transform="rotate(9 64 26)"/>
+    <ellipse cx="36" cy="27" rx="4.2" ry="13" fill="#ffc4d8" transform="rotate(-9 36 27)"/>
+    <ellipse cx="64" cy="27" rx="4.2" ry="13" fill="#ffc4d8" transform="rotate(9 64 27)"/>
+    <circle cx="50" cy="67" r="27" fill="#f3f5ff"/>
+    <circle cx="50" cy="67" r="27" fill="none" stroke="#c9d2ff" stroke-width="2" opacity=".6"/>
+    <circle cx="40" cy="63" r="4.6" fill="#2a2540"/>
+    <circle cx="60" cy="63" r="4.6" fill="#2a2540"/>
+    <circle cx="41.5" cy="61.5" r="1.5" fill="#fff" opacity=".9"/>
+    <circle cx="61.5" cy="61.5" r="1.5" fill="#fff" opacity=".9"/>
+    <ellipse cx="50" cy="73" rx="5.2" ry="3.8" fill="#ff9ab5"/>
+  </svg>`;
+
+  let schedules = null;     // 三关的事件时间表，各座位共用 → 难度完全一致
+
+  function buildEvents(ci, seed) {
+    const rng = Shell.mulberry32(seed);
+    const out = [];
+    const cfg = CFG[ci];
+    let t = 420;
+    const end = cfg.ms - 900;
+    while (t < end) {
+      out.push({ t, bad: rng() < BAD_RATE });
+      t += Math.round(cfg.gap * (0.8 + rng() * 0.4));
+    }
+    return out;
+  }
+
+  function q(p, sel) { return p.panel.querySelector(sel); }
+
+  function paintHud(p, rt) {
+    const cfg = CFG[p.round];
+    const left = Math.max(0, Math.ceil((cfg.ms - (rt || 0)) / 1000));
+    if (p.lastLeft !== left) { p.lastLeft = left; const el = q(p, '.wh-remain'); if (el) el.textContent = left; }
+    if (p.lastScore !== p.score) { p.lastScore = p.score; const el = q(p, '.wh-score-num'); if (el) el.textContent = p.score; }
+    const segs = p.segs;
+    segs.forEach((d, k) => { d.className = 'seg' + (k < p.round ? ' done' : k === p.round ? ' now' : ''); });
+    const rl = q(p, '.round-label');
+    if (rl) rl.textContent = `第 ${p.round + 1}/${CFG.length} 关`;
+  }
+
+  function buildGrid(p, k) {
+    const n = CFG[k].n;
+    p.n = n;
+    p.cells = [];
+    p.active = new Map();
+    p.timers = [];
+    p.pending = [];
+    p.evIdx = 0;
+    p.round = k;
+    p.boardEl.style.gridTemplateColumns = `repeat(${n},1fr)`;
+    p.boardEl.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < n * n; i++) {
+      const d = document.createElement('div');
+      d.className = 'wh-hole';
+      d.innerHTML = '<div class="wh-beast"></div>';
+      d.addEventListener('pointerdown', e => { e.preventDefault(); hitCell(p, i); });
+      frag.appendChild(d);
+      p.cells.push({ el: d, beast: d.querySelector('.wh-beast') });
+    }
+    p.boardEl.appendChild(frag);
+  }
+
+  function clearBeasts(p) {
+    (p.timers || []).forEach(t => clearTimeout(t));
+    p.timers = [];
+    (p.cells || []).forEach(c => {
+      c.beast.className = 'wh-beast';
+      c.beast.innerHTML = '';
+      c.el.classList.remove('hit');
+    });
+    if (p.active) p.active.clear();
+    p.pending = [];
+  }
+
+  function spawn(p, bad) {
+    if (p.roundEnded || p.finished) return;
+    const free = p.cells.map((c, i) => i).filter(i => !p.active.has(i));
+    if (!free.length) { p.pending.push(bad); return; }
+    const idx = free[Math.floor(Math.random() * free.length)];
+    const c = p.cells[idx];
+    c.beast.innerHTML = bad ? BUNNY : MOLE;
+    c.beast.className = 'wh-beast up ' + (bad ? 'bad' : 'good');
+    const timer = setTimeout(() => down(p, idx), CFG[p.round].life);
+    p.timers.push(timer);
+    p.active.set(idx, { bad, timer });
+  }
+
+  function down(p, idx) {
+    const a = p.active.get(idx);
+    if (!a) return;
+    clearTimeout(a.timer);
+    p.active.delete(idx);
+    const c = p.cells[idx];
+    if (!c) return;
+    c.beast.classList.remove('up');
+    c.el.classList.remove('hit');
+    setTimeout(() => {
+      if (!p.active.has(idx) && !c.beast.classList.contains('up')) {
+        c.beast.className = 'wh-beast';
+        c.beast.innerHTML = '';
+      }
+    }, 200);
+    // 有排队的事件就立刻补上，保证四人出现次数一致
+    if (p.pending.length && !p.roundEnded) spawn(p, p.pending.shift());
+  }
+
+  function floatText(el, txt, kind) {
+    const f = document.createElement('div');
+    f.className = 'wh-float ' + kind;
+    f.textContent = txt;
+    el.appendChild(f);
+    setTimeout(() => f.remove(), 640);
+  }
+
+  function hitCell(p, idx) {
+    if (!Shell.isPlaying() || p.finished || p.roundEnded) return;
+    const a = p.active.get(idx);
+    if (!a) return;                                  // 敲空地不扣分，避免误触惩罚
+    const c = p.cells[idx];
+    c.el.classList.add('hit');
+    if (a.bad) {
+      p.miss++;
+      p.score = Math.max(0, p.score - 10);
+      floatText(c.el, '−10', 'bad');
+    } else {
+      p.hit++;
+      p.score += 10;
+      floatText(c.el, '+10', 'good');
+    }
+    paintHud(p, performance.now() - p.roundT0);
+    down(p, idx);
+  }
+
+  function startRound(p, k) {
+    clearBeasts(p);
+    buildGrid(p, k);
+    p.roundEnded = false;
+    p.roundT0 = performance.now();
+    p.lastLeft = -1; p.lastScore = -1;
+    paintHud(p, 0);
+    const tip = q(p, '.stage-tip');
+    if (tip) tip.textContent = `第 ${k + 1} 关 · ${CFG[k].n}×${CFG[k].n} · 60 秒`;
+  }
+
+  function endRound(p) {
+    p.roundEnded = true;
+    clearBeasts(p);
+    if (p.round < CFG.length - 1) {
+      p.panel.classList.remove('flash'); void p.panel.offsetWidth; p.panel.classList.add('flash');
+      startRound(p, p.round + 1);
+    } else {
+      p.finished = false;
+      Shell.finish(p);
+    }
+  }
+
+  Shell.init({
+    game: 'whack',
+    title: '打地鼠',
+    subtitle: '3 关 · 3×3 → 4×4 → 5×5 · 每关 60 秒',
+    rounds: 3,
+    metric: 'score',
+    boardClass: 'wh-board',
+    readyTip: '先选姓名，再点草地上的「点击准备」',
+    listEmpty: '三关打完显示本局名次',
+    rankNote: '每人只取最高分一次',
+    rankHead: ['名次', '姓名', '班级', '得分', '命中', '敲错', '日期'],
+    rankCols: '46px 1fr 92px 96px 78px 78px 158px',
+
+    stageHtml: () => `
+      <div class="stage-info"><div class="round-label">第 1/3 关</div></div>
+      <div class="wh-big"><span class="wh-score-num">0</span><i>分</i></div>
+      <div class="wh-timer">剩余 <b class="wh-remain">60</b> 秒</div>
+      <div class="stage-tip">地鼠冒头就敲 · 兔子别碰</div>`,
+
+    boardHtml: () => '',
+
+
+    fit: p => {
+      const wrap = p.panel.querySelector('.boardwrap');
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      const coverH = 74;
+      const s = Math.max(150, Math.min(w - 6, h - coverH - 150));
+      p.boardEl.style.width = s + 'px';
+      p.boardEl.style.height = s + 'px';
+      p.boardEl.style.marginBottom = '10px';
+      p.boardEl.style.gap = Math.max(5, Math.round(s / (p.n || 3) * 0.09)) + 'px';
+      p.stage.style.height = Math.max(0, h - s - coverH) + 'px';
+      p.cover.style.bottom = (s + 10) + 'px';
+      p.boardSide = s;
+    },
+
+    start: p => {
+      if (!schedules) schedules = CFG.map((_, i) => buildEvents(i, Math.floor(Math.random() * 900000) + 1000));
+      p.score = 0; p.hit = 0; p.miss = 0;
+      p.finished = false; p.roundEnded = false;
+      startRound(p, 0);
+    },
+
+    tick: (p, ms) => {
+      if (p.finished || p.roundEnded) return;
+      const rt = performance.now() - p.roundT0;
+      if (rt >= CFG[p.round].ms) { endRound(p); return; }
+      const evs = schedules && schedules[p.round];
+      if (evs) while (p.evIdx < evs.length && evs[p.evIdx].t <= rt) { spawn(p, evs[p.evIdx].bad); p.evIdx++; }
+      paintHud(p, rt);
+    },
+
+    reset: p => {
+      schedules = null;
+      p.score = 0; p.hit = 0; p.miss = 0;
+      clearBeasts(p);
+      buildGrid(p, 0);
+      p.roundEnded = false;
+      p.lastLeft = -1; p.lastScore = -1;
+      paintHud(p, 0);
+      const tip = q(p, '.stage-tip');
+      if (tip) tip.textContent = '地鼠冒头就敲 · 兔子别碰';
+    },
+
+    finishInfo: p => ({
+      b1: `第 ${p.rank} 名`,
+      b2: `${p.score} 分`,
+      b3: `命中 ${p.hit} · 敲错 ${p.miss}`
+    }),
+
+    scoreText: p => `${p.score} 分`,
+
+    detail: p => ({ score: p.score, hit: p.hit, miss: p.miss }),
+
+    rankRow: (r, no, mask) => `
+      <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
+      <div class="rank-name"><span class="nm">${Shell.esc(mask ? Shell.maskName(r.name) : r.name)}</span>${mask ? '' : Shell.teacherTag(r.name, no)}</div>
+      <div class="rank-class">${Shell.esc(r.cls)}</div>
+      <div class="rank-time">${r.score} 分</div>
+      <div class="rank-miss">${r.hit == null ? '—' : r.hit}</div>
+      <div class="rank-miss">${r.miss == null ? '—' : r.miss}</div>
+      <div class="rank-date">${Shell.dateFull(r.at)}</div>`,
+
+    demo: {
+      interval: 900,
+      build: el => {
+        el.innerHTML = '<div class="wh-demo-grid">' +
+          Array.from({ length: 9 }, () => '<div class="wh-hole"><div class="wh-beast"></div></div>').join('') +
+          '</div>';
+      },
+      paint: (el, tipEl, step) => {
+        const cells = [...el.querySelectorAll('.wh-hole')];
+        cells.forEach(c => {
+          c.classList.remove('hit');
+          const b = c.querySelector('.wh-beast');
+          b.className = 'wh-beast';
+          b.innerHTML = '';
+        });
+        if (step === 0) { tipEl.textContent = '地鼠冒头就敲，兔子冒头别碰'; return; }
+        const k = ((step - 1) % 4) + 1;
+        const idxs = [4, 1, 7, 2];
+        const bad = [false, true, false, true];
+        const pick = k - 1;
+        const pos = idxs[pick % idxs.length];
+        const c = cells[pos];
+        const b = c.querySelector('.wh-beast');
+        b.innerHTML = bad[pick % bad.length] ? BUNNY : MOLE;
+        b.className = 'wh-beast up ' + (bad[pick % bad.length] ? 'bad' : 'good');
+        if (pick % 2 === 1) c.classList.add('hit');
+        tipEl.textContent = pick % 2 === 0
+          ? (bad[pick % bad.length] ? '兔子冒头了 —— 别敲它' : '地鼠冒头了 —— 快敲它 ＋10')
+          : (bad[pick % bad.length] ? '敲到兔子 −10，看清楚再下手' : '打中地鼠 ＋10');
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

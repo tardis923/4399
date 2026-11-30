@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>翻牌记忆 · 同屏对战</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* ---------- 翻牌记忆专用 ---------- */
+  .fc-board{
+    display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr);
+    gap:clamp(4px,0.85vh,7px); padding:clamp(4px,0.85vh,8px);
+    border-radius:16px;
+    background:radial-gradient(120% 120% at 50% 0%, #1b2542, #0e1428 74%);
+    box-shadow:inset 0 0 0 2px #2b3a5f, inset 0 -14px 30px #0006, 0 10px 24px #0007;
+  }
+  .fc{ position:relative; perspective:900px; cursor:pointer; -webkit-tap-highlight-color:transparent; min-width:0; min-height:0; }
+  .fci{ position:absolute; inset:0; transform-style:preserve-3d; transition:transform .24s cubic-bezier(.3,.85,.35,1); }
+  .fc.on .fci, .fc.done .fci{ transform:rotateY(180deg); }
+  .fb, .ff{
+    position:absolute; inset:0; border-radius:clamp(8px,1.2vh,13px);
+    display:flex; align-items:center; justify-content:center;
+    backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  }
+  .fb{
+    background:linear-gradient(160deg,#4a6199,#2a3a66); border:1px solid #6b82bd;
+    box-shadow:inset 0 -6px 14px #0006, 0 6px 14px #0007;
+    color:#93a8e0; font-size:calc(var(--fs,60px) * .6); font-weight:900;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+  }
+  .fc-board.hide-layout{ filter:blur(7px) saturate(.62) brightness(.66); }
+  .ff{
+    transform:rotateY(180deg);
+    background:linear-gradient(160deg,#243258,#131b32); border:2px solid #5f74ad;
+    font-size:var(--fs,60px); font-weight:900; line-height:1; color:#ffe9b8;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    box-shadow:inset 0 -8px 18px #0006;
+    overflow:hidden;
+  }
+  .fc.done{ pointer-events:none; }
+  .fc.done .ff{
+    border-color:#5ce08a;
+    box-shadow:0 0 0 2px #5ce08a55, 0 0 20px #5ce08a44, inset 0 -8px 18px #0006;
+    animation:fcDone .34s ease;
+  }
+  @keyframes fcDone{ 0%{transform:rotateY(180deg) scale(.86)} 60%{transform:rotateY(180deg) scale(1.06)} 100%{transform:rotateY(180deg) scale(1)} }
+  .fc.wrong .ff{ animation:fcWrong .34s ease; }
+  @keyframes fcWrong{ 0%,100%{transform:rotateY(180deg) translateX(0)} 25%{transform:rotateY(180deg) translateX(-5px); filter:brightness(.6)} 70%{transform:rotateY(180deg) translateX(4px); filter:brightness(.6)} }
+
+  /* HUD */
+  .fc-hud{
+    display:flex; align-items:baseline; justify-content:center; gap:8px;
+    font-size:clamp(15px,2vh,20px); font-weight:800; color:#9fe6b8; letter-spacing:2px;
+    white-space:nowrap;
+  }
+  .fc-hud b{
+    font-size:clamp(44px,7.2vh,74px); line-height:.92; color:#ffe7a3; letter-spacing:1px;
+    font-variant-numeric:tabular-nums; text-shadow:0 6px 20px #000a;
+  }
+  .fc-timer{
+    font-size:clamp(14px,2.1vh,21px); font-weight:800; color:#9fd8ff; letter-spacing:1px;
+    font-variant-numeric:tabular-nums;
+  }
+  .fc-timer b{ font-size:1.3em; color:#fff3c4; }
+  .fc-timer.low b{ color:#ff7a7a; }
+  .stage-tip{ font-size:clamp(13px,1.85vh,18px); color:#8b98c0; }
+  .stage:not(.done){ justify-content:center; padding-bottom:54px; }
+  .stage .namerow{ position:absolute; left:0; right:0; bottom:5px; }
+  .stage.done .fc-hud, .stage.done .fc-timer, .stage.done .stage-tip{ display:none; }
+
+  /* 演示 */
+  .fc-demo{ width:min(42vh,330px); display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+  .fc-demo .fc{ height:auto; aspect-ratio:1/1; }
+  .fc-demo .fb, .fc-demo .ff{ border-radius:16px; font-size:52px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="btnFull" class="ghost">全屏</button>
+    <button id="btnDemo" class="ghost">演示</button>
+    <button id="btnNext" class="ghost">换一组</button>
+    <button id="btnRank" class="ghost">排行榜</button>
+    <div class="title"><h1></h1></div>
+    <div class="ctrl"><span id="status">先选姓名，再点格子上的「点击准备」</span></div>
+  </header>
+  <main id="boards"></main>
+</div>
+
+<div id="demo">
+  <div class="demo-box">
+    <div class="demo-title">玩法演示</div>
+    <div id="demoStage"></div>
+    <div class="demo-tip" id="demoTip">翻开两张一样的就配成一对</div>
+    <div class="demo-foot">
+      <button id="demoReplay" class="ghost">重播</button>
+      <button id="demoClose" class="primary">知道了，开始玩</button>
+    </div>
+  </div>
+</div>
+
+<div id="boardLayer">
+  <div class="board-box">
+    <h3>排行榜 · 全部名次</h3>
+    <div class="rank-tabs" id="rankTabs"><button data-tab="all" class="on">全部班级</button></div>
+    <div class="rank-head" id="rankHead"></div>
+    <div class="rank-list" id="rankList"></div>
+    <div class="rank-pager" id="rankPager"></div>
+    <div class="board-foot">
+      <span id="rankNote"></span>
+      <button id="rankRefresh" class="ghost">刷新</button>
+      <button id="rankClose" class="primary">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // 易混淆字组：每组两个字，形状或读音容易看混
+  const GROUPS = [
+    // 形近：只差一笔、一点
+    ['己', '已'], ['未', '末'], ['天', '夫'], ['土', '士'], ['由', '甲'],
+    ['木', '术'], ['人', '入'], ['刀', '力'], ['干', '千'], ['王', '玉'],
+    ['子', '了'], ['我', '找'], ['白', '百'], ['目', '自'], ['大', '太'],
+    ['石', '右'], ['贝', '见'], ['开', '井'], ['北', '比'], ['生', '牛'],
+    ['公', '分'], ['快', '块'], ['从', '丛'], ['令', '今'],
+    // 同音不同形
+    ['在', '再'], ['坐', '座'], ['园', '圆'], ['气', '汽'], ['带', '戴'], ['那', '哪']
+  ];
+
+  // 三关：格子逐关变大，时间相应放宽
+  const CFG = [
+    { rows: 4, cols: 4, pairs: 8, groups: 4, ms: 75000, tip: '翻开两张一样的就配成一对' },
+    { rows: 4, cols: 5, pairs: 10, groups: 5, ms: 100000, tip: '字都长得很像，看准笔画再翻' },
+    { rows: 6, cols: 6, pairs: 18, groups: 9, ms: 160000, tip: '最后一关 36 张，形近字要分清' }
+  ];
+  const NCELL = Math.max(...CFG.map(c => c.rows * c.cols));   // 36
+
+  let plans = null;   // 四人共用同一副牌序，保证难度一样
+  const q = (p, sel) => p.panel.querySelector(sel);
+
+  function buildPlans() {
+    const seed = Math.floor(Math.random() * 900000) + 1000;
+    return CFG.map((c, k) => {
+      const rng = Shell.mulberry32(seed + k * 7919);
+      const pool = GROUPS.slice();
+      const sel = [];
+      for (let i = 0; i < c.groups; i++) {
+        sel.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+      }
+      const deck = [];
+      sel.forEach((g, gi) => {
+        g.forEach(ch => deck.push({ ch: ch, ci: gi }, { ch: ch, ci: gi }));
+      });
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+      }
+      return deck;
+    });
+  }
+
+  function paintCards(p) {
+    if (!p.cardEls) p.cardEls = [...p.boardEl.querySelectorAll('.fc')];
+    p.cardEls.forEach((el, i) => {
+      const c = p.cards && p.cards[i];
+      el.classList.remove('on', 'done', 'wrong');
+      const ff = el.querySelector('.ff');
+      if (!c) { ff.textContent = ''; return; }
+      ff.textContent = c.ch;
+    });
+  }
+
+  // 每关按行列数重排格子；多余格子藏起来，棋盘容器尺寸不变
+  function applyGrid(p) {
+    const c = CFG[p.round];
+    p.boardEl.style.gridTemplateColumns = 'repeat(' + c.cols + ', 1fr)';
+    p.boardEl.style.gridTemplateRows = 'repeat(' + c.rows + ', 1fr)';
+    p.cardEls.forEach((el, i) => { el.style.display = i < c.rows * c.cols ? '' : 'none'; });
+    const w = p.boardEl.clientWidth || 400;
+    p.boardEl.style.setProperty('--fs', Math.max(18, Math.round(w / c.cols * 0.58)) + 'px');
+  }
+
+  function paintHud(p, leftMs) {
+    const leftPairs = Math.max(0, CFG[p.round].pairs - p.pairsThisRound);
+    if (p.lastPairs !== leftPairs) {
+      p.lastPairs = leftPairs;
+      const el = q(p, '.fc-left');
+      if (el) el.textContent = leftPairs;
+    }
+    const left = leftMs == null
+      ? Math.max(0, Math.ceil((CFG[p.round].ms - (p.roundT0 ? (performance.now() - p.roundT0) : 0)) / 1000))
+      : Math.max(0, Math.ceil(leftMs / 1000));
+    if (p.lastLeft !== left) {
+      p.lastLeft = left;
+      const el = q(p, '.fc-remain');
+      if (el) el.textContent = left;
+      const tm = q(p, '.fc-timer');
+      if (tm) tm.classList.toggle('low', left <= 10);
+    }
+    if (p.lastMiss !== p.miss) {
+      p.lastMiss = p.miss;
+      const el = q(p, '.fc-miss');
+      if (el) el.textContent = p.miss;
+    }
+    p.segs.forEach((d, k) => {
+      const st = (k < p.round || (p.roundEnded && k === p.round)) ? ' done'
+        : (k === p.round ? ' now' : '');
+      d.className = 'seg' + st;
+    });
+    const rl = q(p, '.round-label');
+    if (rl) rl.textContent = '第 ' + (p.round + 1) + '/' + CFG.length + ' 关';
+  }
+
+  function startRound(p, k) {
+    p.round = k;
+    p.roundEnded = false;
+    p.roundT0 = performance.now();
+    p.open = [];
+    p.pairsThisRound = 0;
+    p.lock = false;
+    p.cards = plans[k].map((d, i) => ({ i: i, ch: d.ch, ci: d.ci, on: false, done: false }));
+    p.lastPairs = -1; p.lastLeft = -1; p.lastMiss = -1;
+    paintCards(p);
+    const tip = q(p, '.stage-tip');
+    if (tip) tip.textContent = CFG[k].tip;
+    applyGrid(p);
+    paintHud(p);
+  }
+
+  function endRound(p) {
+    if (p.roundEnded) return;
+    p.roundEnded = true;
+    p.open = [];
+    p.lock = true;
+    if (p.round < CFG.length - 1) {
+      p.panel.classList.remove('flash'); void p.panel.offsetWidth; p.panel.classList.add('flash');
+      setTimeout(() => {
+        if (p.finished) return;
+        startRound(p, p.round + 1);
+      }, 520);
+    } else {
+      paintHud(p);
+      Shell.finish(p);
+    }
+  }
+
+  function pick(p, i) {
+    if (!Shell.isPlaying() || p.finished || p.roundEnded || p.lock) return;
+    const c = p.cards && p.cards[i];
+    if (!c || c.on || c.done) return;
+    if (p.open.length >= 2) return;
+
+    c.on = true;
+    p.cardEls[i].classList.add('on');
+    p.open.push(i);
+    if (p.open.length < 2) return;
+
+    const a = p.open[0], b = p.open[1];
+    const ca = p.cards[a], cb = p.cards[b];
+
+    if (ca.ch === cb.ch) {
+      ca.done = cb.done = true;
+      ca.on = cb.on = false;
+      p.cardEls[a].classList.remove('on');
+      p.cardEls[b].classList.remove('on');
+      p.cardEls[a].classList.add('done');
+      p.cardEls[b].classList.add('done');
+      p.open = [];
+      p.pairs++;
+      p.pairsThisRound++;
+      p.score = p.pairs;
+      paintHud(p);
+      if (p.pairsThisRound >= CFG[p.round].pairs) endRound(p);
+    } else {
+      p.miss++;
+      p.lock = true;
+      p.cardEls[a].classList.add('wrong');
+      p.cardEls[b].classList.add('wrong');
+      paintHud(p);
+      setTimeout(() => {
+        if (p.finished || p.roundEnded) return;
+        ca.on = cb.on = false;
+        p.cardEls[a].classList.remove('on', 'wrong');
+        p.cardEls[b].classList.remove('on', 'wrong');
+        p.open = [];
+        p.lock = false;
+      }, 660);
+    }
+  }
+
+  Shell.init({
+    game: 'flip',
+    title: '翻牌记忆',
+    subtitle: '3 关 · 4×4 / 4×5 / 6×6 · 牌面全是易混字',
+    rounds: 3,
+    metric: 'time',
+    boardClass: 'fc-board',
+    readyTip: '先选姓名，再点「点击准备」',
+    listEmpty: '三关打完显示本局名次',
+    rankNote: '每人只取最快一次',
+
+    rankHead: ['名次', '姓名', '班级', '配对', '翻错', '用时', '日期'],
+    rankCols: '46px 1fr 92px 66px 66px 96px 148px',
+
+    stageHtml: () => `
+      <div class="stage-info"><span class="round-label">第 1/3 关</span></div>
+      <div class="fc-hud">还剩 <b class="fc-left">8</b> 对</div>
+      <div class="fc-timer">本关 <b class="fc-remain">75</b> 秒 · 翻错 <span class="fc-miss">0</span> 次</div>
+      <div class="stage-tip">翻开两张一样的就配成一对</div>`,
+
+    boardHtml: () => Array.from({ length: NCELL }, (_, i) =>
+      `<div class="fc" data-i="${i}"><div class="fci"><div class="fb">?</div><div class="ff"></div></div></div>`
+    ).join(''),
+
+    fit: p => {
+      const wrap = p.panel.querySelector('.boardwrap');
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      const coverH = 92;          // 底部留给「点击准备」
+      const minHud = 252;         // 上方同步区最低高度
+      const bw = Math.round(Math.max(150, Math.min(w - 8, 560)));
+      const bh = Math.round(Math.min(Math.max(150, h - coverH - minHud), bw * 1.18));
+      p.boardEl.style.width = bw + 'px';
+      p.boardEl.style.height = bh + 'px';
+      p.boardEl.style.marginBottom = coverH + 'px';
+      p.stage.style.height = Math.max(minHud, h - coverH - bh) + 'px';
+
+      if (!p.cardEls) p.cardEls = [...p.boardEl.querySelectorAll('.fc')];
+      p.cardEls.forEach((el, i) => {
+        if (el.dataset.bound) return;
+        el.dataset.bound = '1';
+        el.addEventListener('pointerdown', e => { e.preventDefault(); pick(p, i); });
+      });
+      applyGrid(p);
+    },
+
+    start: p => {
+      if (!plans) plans = buildPlans();
+      p.score = 0; p.pairs = 0; p.miss = 0;
+      p.finished = false; p.roundEnded = false; p.lock = false; p.open = [];
+      startRound(p, 0);
+    },
+
+    tick: p => {
+      if (p.finished || p.roundEnded) return;
+      const left = CFG[p.round].ms - (performance.now() - p.roundT0);
+      if (left <= 0) { endRound(p); return; }
+      paintHud(p, left);
+    },
+
+    reset: p => {
+      plans = null;
+      p.score = 0; p.pairs = 0; p.miss = 0; p.round = 0;
+      p.roundEnded = false; p.lock = false; p.open = [];
+      p.pairsThisRound = 0;
+      p.cards = null;
+      paintCards(p);
+      p.segs.forEach((d, k) => { d.className = 'seg' + (k === 0 ? ' now' : ''); });
+      const rl = q(p, '.round-label');
+      if (rl) rl.textContent = '第 1/3 关';
+      p.lastPairs = -1; p.lastLeft = -1; p.lastMiss = -1;
+      const tip = q(p, '.stage-tip');
+      if (tip) tip.textContent = CFG[0].tip;
+      applyGrid(p);
+      paintHud(p);
+    },
+
+    finishInfo: p => ({
+      b1: `第 ${p.rank} 名`,
+      b2: Shell.fmt(p.finishTime),
+      b3: `配对 ${p.pairs} 对 · 翻错 ${p.miss} 次`
+    }),
+
+    scoreText: p => Shell.fmt(p.finishTime),
+
+    detail: p => ({ score: p.pairs, hit: p.pairs, miss: p.miss }),
+
+    rankRow: (r, no, mask) => `
+      <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
+      <div class="rank-name"><span class="nm">${Shell.esc(mask ? Shell.maskName(r.name) : r.name)}</span>${mask ? '' : Shell.teacherTag(r.name, no)}</div>
+      <div class="rank-class">${Shell.esc(r.cls)}</div>
+      <div class="rank-miss">${r.hit == null ? '—' : r.hit + ' 对'}</div>
+      <div class="rank-miss">${r.miss == null ? '—' : r.miss}</div>
+      <div class="rank-time">${r.ms ? Shell.fmt(r.ms) : '—'}</div>
+      <div class="rank-date">${Shell.dateFull(r.at)}</div>`,
+
+    demo: {
+      interval: 1150,
+      build: el => {
+        el.innerHTML = '<div class="fc-demo">'
+          + '<div class="fc" data-k="a"><div class="fci"><div class="fb">?</div><div class="ff">己</div></div></div>'
+          + '<div class="fc" data-k="b"><div class="fci"><div class="fb">?</div><div class="ff">已</div></div></div>'
+          + '<div class="fc" data-k="c"><div class="fci"><div class="fb">?</div><div class="ff">己</div></div></div>'
+          + '<div class="fc" data-k="d"><div class="fci"><div class="fb">?</div><div class="ff">末</div></div></div>'
+          + '</div>';
+      },
+      paint: (el, tipEl, step) => {
+        const box = el.querySelector('.fc-demo');
+        if (!box) return;
+        const cards = ['a', 'b', 'c', 'd'].map(k => box.querySelector('[data-k="' + k + '"]'));
+        cards.forEach(c => c && c.classList.remove('on', 'done', 'wrong'));
+        const k = step <= 0 ? 0 : ((step - 1) % 4) + 1;
+        const pat = [
+          {},
+          { a: 1, tip: '先翻开一张，记住它是哪个字' },
+          { a: 1, b: 1, wrong: 1, tip: '两张长得几乎一样，但一张「己」一张「已」—— 不一样，盖回去' },
+          { c: 1, tip: '再翻一张，这次翻出了「己」' },
+          { a: 1, c: 1, done: 1, tip: '字完全一样才算一对，会一直亮着不盖回去' }
+        ][k];
+        ['a', 'b', 'c', 'd'].forEach((key, idx) => {
+          if (pat[key]) cards[idx].classList.add('on');
+        });
+        if (pat.wrong) { cards[0].classList.add('wrong'); cards[1].classList.add('wrong'); }
+        if (pat.done) { cards[0].classList.add('done'); cards[2].classList.add('done'); }
+        tipEl.textContent = step === 0 ? '翻开两张一样的就配成一对' : (pat.tip || '翻开两张一样的就配成一对');
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

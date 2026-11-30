@@ -44,11 +44,11 @@
   header{
     position:relative; z-index:2; width:min(1740px,97vw);
     display:flex; align-items:center; justify-content:space-between;
-    padding:14px 4px 4px;
+    padding:8px 4px 2px;
   }
   .brand{ display:flex; align-items:baseline; gap:16px; }
   .brand h1{
-    font-size:48px; font-weight:900; letter-spacing:9px; line-height:1;
+    font-size:36px; font-weight:900; letter-spacing:9px; line-height:1;
     color:#fff;
     text-shadow:
       0 0 2px #fff,
@@ -105,6 +105,39 @@
   }
   .pair{ display:flex; gap:16px; align-items:stretch; height:396px; }
   .pair.empty{ opacity:.72; }
+
+  /* ---------- 横条机台：一排三个，占一整行 ---------- */
+  .strip-row{ grid-column:1/-1; display:grid; grid-template-columns:repeat(3,1fr); gap:16px 20px; }
+  .strip{
+    display:flex; align-items:center; gap:12px; height:112px;
+    padding:0 14px 0 10px; border-radius:18px; position:relative; overflow:hidden;
+    background:linear-gradient(100deg,#1d2a4c 0%,#16203c 46%,#121a31 100%);
+    border:1px solid #33507e;
+    box-shadow:0 16px 40px #0009, inset 0 1px 0 #ffffff14, 0 0 0 1px rgba(var(--crgb),.14);
+  }
+  .strip::after{
+    content:''; position:absolute; right:-40px; top:-70px; width:200px; height:200px; border-radius:50%;
+    background:radial-gradient(circle, rgba(var(--crgb),.2), transparent 68%); pointer-events:none;
+  }
+  .st-icon{
+    width:62px; height:62px; flex:0 0 62px; border-radius:12px; overflow:hidden;
+    border:1px solid rgba(var(--crgb),.45); box-shadow:0 8px 20px #0008; position:relative; z-index:2;
+  }
+  .st-icon svg{ width:100%; height:100%; display:block; }
+  .st-main{ min-width:0; flex:1 1 auto; }
+  .st-head{ display:flex; align-items:center; gap:7px; margin-bottom:4px; }
+  .st-head b{ font-size:17px; letter-spacing:1px; color:#fff; white-space:nowrap; }
+  .st-head .chip{ font-size:10px; padding:2px 7px; }
+  .st-en{ display:none; }
+  .st-main p{
+    margin:0; font-size:12px; line-height:1.4; color:#94a3c8;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .st-side{ margin-left:auto; display:flex; flex-direction:column; gap:3px; align-items:flex-end; flex:0 0 auto; }
+  .st-best{ font-size:12px; font-weight:800; color:rgb(var(--crgb)); white-space:nowrap; }
+  .st-cnt{ font-size:11px; color:#8b96b8; white-space:nowrap; }
+  .st-cnt b{ color:#cfe0ff; font-size:13px; }
+  .strip-go{ flex:0 0 auto; padding:8px 12px; font-size:13px; border-radius:10px; white-space:nowrap; }
 
   /* ---------- 街机柜 ---------- */
   .cab{
@@ -178,6 +211,20 @@
   .art-yb svg line{ stroke:#7be495; stroke-width:2.4; stroke-linecap:round; filter:drop-shadow(0 0 3px #7be49588); }
   .art-yb svg line.dim{ stroke:#2c4538; stroke-width:1.7; filter:none; }
   .art-yb svg circle{ fill:#1b3a2c; stroke:#7be495; stroke-width:1.3; }
+
+  /* 迷宫走线封面：真实 9×9 迷宫的通关完成图 */
+  .art .mz-bg rect{ fill:#13291f; }
+  .art .mz-start{ fill:#0e3726; }
+  .art .mz-exit{ fill:#ffd166; opacity:.4; stroke:#ffd166; stroke-width:.8; }
+  .art .mz-wall-path{ fill:none; stroke:#7fa6de; stroke-width:1.15; stroke-linejoin:round; }
+  .art .mz-trace polyline{ fill:none; stroke:#3ce58e; stroke-width:1.1; opacity:.62; stroke-linejoin:round; stroke-linecap:round; }
+  .art .mz-dots circle{ fill:#3ce58e; opacity:.52; }
+  .art .mz-ball-halo{ fill:#3ce58e; opacity:.3; }
+  .art .mz-ball{ fill:#eafff5; stroke:#fff; stroke-width:.7; }
+  .art .mz-ball-hi{ fill:#fff; }
+  .art .mz-tag{ font-family:"Microsoft YaHei",sans-serif; font-size:3.4px; font-weight:800; }
+  .art .mz-tag.start{ fill:#8ff0a8; }
+  .art .mz-tag.exit{ fill:#ffd166; }
 
   .art-dec{ display:flex; flex-direction:column; gap:9px; align-items:center; }  .art-dec .cells{ display:flex; gap:7px; }
   .art-dec .cells b{
@@ -259,6 +306,16 @@
   .rbrow .n.top{ color:var(--yellow); text-shadow:0 0 8px rgba(255,210,63,.55); }
   .rbrow .m{ color:#e6eeff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .rbrow .t{ text-align:right; font-family:Consolas,monospace; color:var(--cyan); font-weight:700; font-size:12px; }
+  .rbrow .cl{ text-align:right; font-size:12px; letter-spacing:.5px; color:#93a6d0; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+  /* 赵老师（机器人）那一条整行标红 */
+  .rankbox .rbrow.teacher{
+    background:linear-gradient(90deg, rgba(255,72,72,.22), rgba(255,72,72,.08));
+    border-color:rgba(255,110,110,.52); box-shadow:0 0 14px rgba(255,72,72,.18), inset 0 1px 0 #ffffff10;
+  }
+  .rbrow.teacher .n{ color:#ff9d9d; }
+  .rbrow.teacher .nm{ color:#ff8b8b; text-shadow:0 0 10px rgba(255,72,72,.5); }
+  .rbrow.teacher .cl{ color:#ffb3b3; }
   .rb-click{ cursor:pointer; }
   .rb-click:hover{ background:rgba(46,230,255,.12); border-color:rgba(46,230,255,.4); }
   .rb-foot{ margin-top:auto; font-size:11px; color:#6d7ca6; display:flex; justify-content:space-between; }
@@ -280,7 +337,7 @@
   .slot-f{ margin:0 0 0 auto; font-size:12px; color:#5f6c92; letter-spacing:1px; }
 
   .foot-note{
-    position:relative; z-index:2; margin:10px 0 16px; font-size:12px; letter-spacing:2px; color:#5c6a92;
+    position:relative; z-index:2; margin:12px 0 0; font-size:11px; letter-spacing:2px; color:#5c6a92;
   }
 
   /* ---------- 名单管理（老师用） ---------- */
@@ -313,7 +370,8 @@
   }
   #rosterInput:focus{ outline:none; border-color:rgba(46,230,255,.7); box-shadow:0 0 0 3px rgba(46,230,255,.12); }
   .roster-foot{ display:flex; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap; }
-  .roster-foot .cnt{ font-size:13px; color:#8b9dc9; margin-right:auto; letter-spacing:1px; }
+  .roster-foot .cnt{ font-size:13px; color:#8b9dc9; margin-right:auto; letter-spacing:1px;
+    flex:1 1 240px; min-width:0; line-height:1.6; overflow-wrap:anywhere; }
   .roster-foot .cnt b{ color:#57e8ff; font-size:16px; }
   .roster-foot button{
     font-family:var(--font); font-size:14px; padding:9px 18px; border-radius:12px; cursor:pointer;
@@ -330,25 +388,205 @@
     .cab{ flex:0 0 400px; width:400px; }
     .brand h1{ font-size:42px; }
   }
-  @media (max-width:1200px){
-    .hall{ grid-template-columns:1fr; }
-    .pair{ height:auto; flex-wrap:wrap; }
-    .cab{ flex:1 1 380px; height:396px; }
-    .rankbox{ flex:1 1 280px; height:396px; }
-    .slot{ flex:1 1 380px; }
+  /* ---------- 大厅：一次一台机台，大图 + 三个榜，左右翻页 ---------- */
+  .hall{
+    position:relative; z-index:2; width:min(1760px,97vw); padding:4px 0 0; margin-block:auto;
+    display:flex; flex-direction:column; align-items:center; gap:12px;
   }
-  @media (max-width:760px){
-    header{ width:100%; padding:12px 16px 2px; flex-direction:column; align-items:flex-start; gap:10px; }
-    .brand{ gap:8px; }
-    .brand h1{ font-size:29px; letter-spacing:3px; }
-    .brand .en{ border-left:none; padding-left:0; font-size:10.5px; letter-spacing:2px; line-height:1.5; }
-    .hall{ width:100%; padding:6px 14px 0; gap:14px; }
-    .pair{ height:auto; flex-direction:column; flex-wrap:nowrap; }
-    .cab{ width:100%; flex:none; height:396px; }
-    .rankbox{ width:100%; flex:none; height:auto; }
-    .rankbox .rb-foot{ margin-top:8px; }
-    .slot, .pair-note{ width:100%; flex:none; height:110px; }
+  .stage{ position:relative; width:100%; }
+  .deck{ position:relative; width:100%; }
+  .slide{ display:none; align-items:stretch; justify-content:center; gap:28px; }
+  .slide.on{ display:flex; align-items:stretch; animation:slideIn .3s ease-out; }
+  @keyframes slideIn{ from{ opacity:0; transform:translateX(36px); } to{ opacity:1; transform:none; } }
+
+  /* 街机体：顶灯牌 + 屏幕（游戏图）+ 控制面板 + 底座 */
+  .cab{ flex:0 0 auto; align-self:center; height:min-content; width:520px; display:flex; flex-direction:column; align-items:center;
+    filter:drop-shadow(0 26px 46px #000b); }
+  .marquee{
+    width:472px; height:54px; border-radius:16px 16px 8px 8px; position:relative;
+    display:flex; align-items:center; justify-content:center; gap:12px;
+    background:linear-gradient(180deg,#3a1f60,#1b1030);
+    border:1px solid rgba(var(--crgb),.5);
+    box-shadow:0 0 24px rgba(var(--crgb),.35), inset 0 1px 0 #ffffff33;
+    font-family:var(--font); font-size:15px; letter-spacing:5px; color:#ffd9f6;
+    text-shadow:0 0 12px rgba(255,120,220,.85);
   }
+  .marquee i{ width:7px; height:7px; border-radius:50%; background:var(--c); box-shadow:0 0 10px var(--c); }
+  .cab-body{
+    width:520px; margin-top:-1px; padding:22px 22px 20px; border-radius:14px;
+    background:linear-gradient(180deg,#1b2444,#0c1120 46%,#161d36);
+    border:1px solid rgba(var(--crgb),.34);
+    box-shadow:inset 0 1px 0 #ffffff12, inset 0 -46px 60px #000a, 0 0 42px rgba(var(--crgb),.14);
+  }
+  .cab-screen{
+    width:100%; height:470px; border-radius:12px; position:relative; overflow:hidden;
+    background:#05080f; border:2px solid rgba(var(--crgb),.45);
+    box-shadow:inset 0 0 56px rgba(var(--crgb),.26), 0 0 26px rgba(var(--crgb),.28);
+  }
+  .cab-screen::after{
+    content:''; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(115deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,0) 34%,
+      rgba(255,255,255,0) 66%, rgba(255,255,255,.07) 100%);
+  }
+  .cab-screen svg{ width:100%; height:100%; display:block; }
+  .cab-screen .art > svg{ position:absolute; inset:0; }
+  .cab-screen .art{ position:absolute; inset:0; }
+  .cab-screen .shot-in{ position:absolute; inset:0; }
+  .cab-screen .art-jz, .cab-screen .art-yb{
+    width:100%; height:100%; border:0; border-radius:0; box-shadow:none; background:transparent;
+  }
+  .cab-screen .art-jz svg, .cab-screen .art-yb svg{ width:100%; height:100%; }
+  .cab-screen .art-sz{ grid-template-columns:repeat(4,102px); gap:18px; }
+  .cab-screen .art-sz i{ height:102px; font-size:44px; border-radius:14px; border-width:2px; }
+  .cab-screen .art-dec .cells b{ width:100px; height:118px; font-size:52px; border-radius:14px; }
+  .cab-screen .art-dec .cells{ gap:14px; }
+  .cab-screen .art-dec .lamp s{ width:44px; height:6px; }
+  .cab-panel{ margin-top:18px; height:126px; display:flex; align-items:center; justify-content:center; gap:14px; }
+  .pickbox{ display:flex; flex-direction:column; gap:6px; flex:0 0 auto; }
+  .picktip{ font-size:11.5px; letter-spacing:1.5px; color:#7d90bb; text-align:center; }
+  .cab-picks{ display:grid; grid-template-columns:repeat(4,1fr); gap:7px; width:322px; }
+  .cab-picks .pick{
+    height:44px; border-radius:12px; cursor:pointer; font-family:var(--font);
+    font-size:16px; font-weight:900; letter-spacing:1px; color:#dbeeff;
+    background:linear-gradient(180deg,#213155,#121a2c);
+    border:1px solid rgba(120,190,255,.34);
+    box-shadow:inset 0 1px 0 #ffffff22, 0 6px 14px #0008; transition:.15s;
+  }
+  .cab-picks .pick:hover{ color:#fff; border-color:var(--cyan); transform:translateY(-2px);
+    box-shadow:0 0 18px rgba(46,230,255,.45), inset 0 1px 0 #ffffff33; }
+  .cab-picks .pick:active{ transform:translateY(0) scale(.97); }
+  /* 选中的就是主按钮的样子（只标记，不跳转） */
+  .cab-picks .pick.on{
+    color:#03121d; background:linear-gradient(180deg,#b6f6ff,var(--cyan));
+    border-color:#c8faff; box-shadow:0 0 26px rgba(46,230,255,.6), inset 0 2px 0 #ffffff70;
+  }
+  .cab-panel .go-run{
+    width:322px; height:44px; margin:0; border-radius:13px; cursor:pointer; transition:.15s;
+    font-family:var(--font); font-size:18px; font-weight:900; letter-spacing:4px; color:#241500;
+    background:linear-gradient(180deg,#ffe693,#ffc53d); border:1px solid #ffe9a8;
+    box-shadow:0 0 26px rgba(255,197,61,.5), inset 0 2px 0 #ffffff80;
+  }
+  .cab-panel .go-run:hover{ transform:translateY(-2px); box-shadow:0 0 34px rgba(255,197,61,.72), inset 0 2px 0 #ffffff90; }
+  .cab-panel .go-run:active{ transform:scale(.98); }
+  .stick{ position:relative; width:56px; height:76px; flex:0 0 auto; }
+  .stick::before{
+    content:''; position:absolute; left:50%; bottom:2px; transform:translateX(-50%); width:48px; height:14px;
+    border-radius:50%; background:radial-gradient(circle at 50% 0%, #33405f, #0d1322 75%);
+    box-shadow:0 3px 8px #000b, inset 0 1px 0 #ffffff22;
+  }
+  .stick span{
+    position:absolute; left:50%; bottom:10px; transform:translateX(-50%); width:10px; height:36px; border-radius:6px;
+    background:linear-gradient(180deg,#e6eeff,#8b9dc0);
+    box-shadow:0 0 8px #0008;
+  }
+  .stick span::after{
+    content:''; position:absolute; left:50%; top:-18px; transform:translateX(-50%);
+    width:30px; height:30px; border-radius:50%;
+    background:radial-gradient(circle at 34% 30%, #ffb3d9, #d43f96 62%, #6e1250 100%);
+    box-shadow:0 0 16px rgba(255,110,199,.65), inset -3px -4px 8px #0006;
+  }
+  .knobs{ display:flex; flex-direction:column; gap:9px; flex:0 0 auto; }
+  .knobs b{
+    width:21px; height:21px; border-radius:50%;
+    background:radial-gradient(circle at 34% 30%, #ffffffcc, var(--c) 58%, #05070d 160%);
+    box-shadow:0 0 10px rgba(var(--crgb),.55), inset 0 -2px 5px #0007;
+  }
+  .knobs b:nth-child(2){ background:radial-gradient(circle at 34% 30%, #ffd9ff, #ff7ecb 58%, #05070d 160%); box-shadow:0 0 10px rgba(255,126,203,.55), inset 0 -2px 5px #0007; }
+  .knobs b:nth-child(3){ background:radial-gradient(circle at 34% 30%, #fff4cf, #ffd166 58%, #05070d 160%); box-shadow:0 0 10px rgba(255,209,102,.55), inset 0 -2px 5px #0007; }
+  .cab-panel .start{ width:270px; height:60px; border-radius:28px; font-size:20px; letter-spacing:5px; margin:0; }
+  .cab-panel .stick{ transform:scale(.92); }
+  .cab-foot{
+    width:520px; height:34px; margin-top:-2px; border-radius:0 0 24px 24px;
+    background:linear-gradient(180deg,#121a2d,#070b14);
+    border:1px solid #ffffff12; border-top:0;
+    box-shadow:0 16px 32px #000a, inset 0 1px 0 #ffffff10;
+  }
+
+
+  .rcol{ flex:0 0 auto; width:868px; display:flex; flex-direction:column; gap:16px; align-self:center; height:745px; }
+  .rhead{ display:flex; align-items:flex-start; gap:28px; flex:0 0 auto; }
+  .rmain{ flex:0 0 264px; min-width:0; }
+  .rtext{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:9px; padding-top:4px; }
+  .biginfo{ min-width:0; display:flex; flex-direction:column; gap:12px; }
+  .rhead h2{ font-size:44px; font-weight:900; letter-spacing:4px; color:#fff; line-height:1.1;
+    text-shadow:0 0 18px rgba(var(--crgb),.6); }
+  .rhead .en{ font-size:13px; letter-spacing:4px; color:#8ea2d8; margin-top:6px; }
+  .rtext .tags{ display:flex; gap:12px; align-items:center; font-size:14px; color:#8496c4; flex-wrap:wrap; }
+  .rtext .tags em{
+    font-style:normal; font-size:15px; letter-spacing:1px; padding:5px 14px; border-radius:20px;
+    color:var(--c); border:1px solid rgba(var(--crgb),.5); background:rgba(var(--crgb),.12);
+  }
+  .rtext .tags b{ color:#dbe9ff; font-family:Consolas,monospace; }
+  .rtext p{ font-size:17px; line-height:1.7; color:#b6c6ea; }
+  .rtext .note{ font-size:13px; color:#7e90bd; letter-spacing:.5px; }
+
+  .rkset{ flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  .rankbox{ height:100%; min-width:0; padding:12px 14px 10px; border-radius:16px; display:flex; flex-direction:column; gap:6px; }
+  .rk-h{ display:flex; align-items:center; gap:6px; font-size:15px; letter-spacing:1.5px; color:#dbe6ff;
+    padding:0 2px 7px; border-bottom:1px solid rgba(255,255,255,.09); flex:none; }
+  .rk-h em{ margin-left:auto; font-style:normal; font-size:12.5px; color:#7e90bd; letter-spacing:0; }
+  .rankbox .rb-rows{ flex:1 1 auto; gap:3px; margin-top:2px; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+  .rankbox .rbrow{ padding:5px 10px 5px 8px; border-radius:9px;
+    grid-template-columns:24px minmax(0,1fr) auto; gap:8px; align-items:center; }
+  .rankbox .rbrow .n{ font-size:16px; }
+  .rankbox .rbrow .nm{ font-size:18px; font-weight:800; letter-spacing:1px; line-height:1.2; color:#e6eeff;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rankbox .rb-empty{ flex:1 1 auto; display:flex; align-items:center; justify-content:center; font-size:13px; padding:0 8px; line-height:1.7; text-align:center; }
+
+  .nav{
+    position:static; flex:0 0 auto; align-self:center; z-index:6;
+    width:54px; height:54px; border-radius:50%; cursor:pointer; color:#d3e6ff;
+    font-family:var(--font); font-size:28px; line-height:1;
+    background:rgba(18,27,52,.85); border:1px solid rgba(120,190,255,.42);
+    box-shadow:0 10px 26px #0009, inset 0 1px 0 #ffffff20; transition:.16s;
+  }
+  .nav:hover{ color:#fff; border-color:var(--cyan); box-shadow:0 0 24px rgba(46,230,255,.45); }
+  .nav-prev{ margin:0 16px 0 0; } .nav-next{ margin:0 0 0 16px; }
+
+  .thumbs{ display:flex; gap:10px; justify-content:center; align-items:flex-end; }
+  .thumb{
+    width:150px; height:104px; border-radius:12px; overflow:hidden; cursor:pointer; padding:0;
+    background:#0a1120; border:1px solid rgba(255,255,255,.14); display:flex; flex-direction:column;
+    transition:.18s; position:relative;
+  }
+  .thumb .th-art{ position:relative; flex:1 1 auto; overflow:hidden; }
+  .thumb .art{ position:absolute; inset:0; }
+  .thumb span{
+    font-family:var(--font); font-size:13px; letter-spacing:.5px; color:#a9bce4;
+    padding:4px 0 6px; text-align:center; background:rgba(255,255,255,.035); white-space:nowrap;
+  }
+  .thumb:hover{ border-color:rgba(120,190,255,.5); transform:translateY(-2px); }
+  .thumb.on{
+    border-color:var(--c); box-shadow:0 0 22px rgba(var(--crgb),.5), 0 8px 20px #0009;
+    transform:translateY(-5px) scale(1.04);
+  }
+  .thumb.on span{ color:#fff; background:rgba(var(--crgb),.22); }
+  .thumb .art-sz{ grid-template-columns:repeat(4,16px); gap:3px; }
+  .thumb .art-sz i{ height:16px; font-size:9px; border-radius:3px; border-width:1px; }
+  .thumb .art-dec .cells b{ width:24px; height:29px; font-size:12px; border-radius:5px; }
+  .thumb .art-dec .cells{ gap:3px; }
+  .thumb .art-dec .lamp s{ width:11px; height:2px; }
+  .thumb .art svg{ width:100%; height:100%; display:block; }
+  .thumb .art-jz, .thumb .art-yb{ width:100%; height:100%; border:0; border-radius:0; box-shadow:none; background:transparent; }
+  .thumb .art-jz svg, .thumb .art-yb svg{ width:100%; height:100%; }
+
+
+  @media (max-width:1560px){
+    .bigshot{ width:392px; height:376px; }
+    .rkset{ width:648px; height:376px; }
+    .biginfo{ flex-basis:400px; }
+    .biginfo h2{ font-size:38px; }
+    .deck{ height:auto; }
+  }
+  @media (max-width:1240px){
+    .slide{ flex-direction:column; justify-content:flex-start; gap:16px; overflow-y:auto; }
+    .bigshot{ width:100%; height:280px; order:2; }
+    .rkset{ width:100%; height:auto; order:3; }
+    .biginfo{ flex:0 0 auto; order:1; }
+    .deck{ height:auto; min-height:0; max-height:none; }
+  }
+</style>
+
 </style>
 </head>
 <body>
@@ -365,18 +603,15 @@
 
 <div class="hall" id="hall"></div>
 
-<div class="foot-note">投入一枚专注 · 每局只需一两分钟</div>
-
 <div id="rosterLayer">
   <div class="roster-box">
     <h3>本班名单<span id="rosterCls"></span></h3>
-    <p class="tip">把本班名单贴进来，<b>小游戏里点自己的名字就会出现</b>。这里的保存只在本台电脑生效；要让所有设备都读到，请更新网站根目录的 <b id="rosterFile">roster.json</b>（七个班在同一个文件里）。</p>
-    <textarea id="rosterInput" placeholder="一行一个名字，也可以从 Excel 或表格里复制一整列直接粘进来&#10;张三&#10;李四&#10;王五"></textarea>
+    <p class="tip">这份名单只从网站根目录的 <b id="rosterFile">roster.json</b> 读取，<b>本页不能增删改</b>。要加人、改名，直接改服务器上的这个文件（七个班在同一个文件里）。</p>
+    <textarea id="rosterInput" readonly placeholder="正在从服务器读取本班名单…"></textarea>
     <div class="roster-foot">
       <span class="cnt" id="rosterCnt"></span>
       <button id="rosterReload">从服务器重读</button>
       <button id="rosterClose">关闭</button>
-      <button class="primary" id="rosterSave">保存到本班</button>
     </div>
   </div>
 </div>
@@ -406,6 +641,72 @@ const GAMES = [
     id: 'yibi', title: '一笔画', en: 'ONE STROKE', color: '#7be495', crgb: '123,228,149',
     tag: '图论思维', desc: '点相邻的点连成一条线，每条线只走一次，六关走通整张图。',
     href: 'yibi.html', art: 'yb', rounds: 6
+  },
+  {
+    id: 'whack', title: '打地鼠', en: 'WHACK-A-MOLE', color: '#5ce08a', crgb: '92,224,138',
+    tag: '反应力', desc: '地鼠冒头就敲，兔子千万别碰。三关 3×3 → 5×5，每关 60 秒，谁分高谁赢。',
+    href: 'whack.html', art: 'wh', rounds: 3, metric: 'score', strip: true,
+    icon: `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+      <rect width="100" height="100" fill="#123322"/>
+      <ellipse cx="50" cy="76" rx="30" ry="12" fill="#07130d"/>
+      <ellipse cx="50" cy="62" rx="27" ry="25" fill="#9a6433"/>
+      <ellipse cx="50" cy="72" rx="19" ry="13" fill="#f3dcc0"/>
+      <circle cx="40" cy="56" r="5" fill="#241a12"/><circle cx="60" cy="56" r="5" fill="#241a12"/>
+      <ellipse cx="50" cy="65" rx="6.5" ry="4.6" fill="#f59aa8"/>
+      <rect x="45" y="70" width="3.4" height="7" rx="1.7" fill="#fff"/>
+      <rect x="50.6" y="70" width="3.4" height="7" rx="1.7" fill="#fff"/>
+      <path d="M26 6 l2.4 7 7 2.4 -7 2.4 -2.4 7 -2.4 -7 -7 -2.4 7 -2.4z" fill="#ffe7a3" opacity=".9"/>
+    </svg>`
+  },
+  {
+    id: 'stroop', title: '颜色反应', en: 'COLOR REACTION', color: '#ff8a5c', crgb: '255,138,92',
+    tag: '反应力', desc: '字的颜色和字的意思打架，看规则条再下手。三关 45 秒，按对得分。',
+    href: 'stroop.html', art: 'st', rounds: 3, metric: 'score', strip: true,
+    icon: `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+      <rect width="100" height="100" fill="#101a30"/>
+      <rect x="10" y="10" width="36" height="36" rx="8" fill="#ff4b5c"/>
+      <rect x="54" y="10" width="36" height="36" rx="8" fill="#ffd23f"/>
+      <rect x="10" y="54" width="36" height="36" rx="8" fill="#35a8ff"/>
+      <rect x="54" y="54" width="36" height="36" rx="8" fill="#38e08c"/>
+    </svg>`
+  },
+  {
+    id: 'maze', title: '迷宫走线', en: 'MAZE RUN', color: '#a78bfa', crgb: '167,139,250',
+    tag: '空间思维', desc: '点相邻的格子走，从「起」走到「终」。三关 7×7 → 11×11，比谁快。',
+    href: 'maze.html', art: 'mz', rounds: 3, strip: true,
+    icon: `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+      <rect width="100" height="100" fill="#171029"/>
+      <path d="M10 14 H64 M10 14 V40 M24 14 V26 M24 26 H44 M44 26 V40 M44 40 H64 M64 14 V64 M10 40 V76 M10 76 H40 M40 76 V54 M40 54 H64 M64 64 H76 M76 64 V86 M76 86 H48 M48 86 V76"
+        stroke="#8f7ae0" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <circle cx="16" cy="20" r="6" fill="#5ce08a"/>
+      <rect x="72" y="79" width="12" height="12" rx="3" fill="#ffd166"/>
+    </svg>`
+  },
+  {
+    id: 'panji', title: '盘迹', en: 'TILE TRAIL', color: '#6f8cff', crgb: '111,140,255',
+    tag: '路线规划', desc: '按住「起」沿相邻格拖过去，点亮所有格子：红格不能踩、紫格同号成对传送、绿格留给最后。八关盘面横竖换着来、缺角各不相同，难度一样。',
+    href: 'panji.html', art: 'pj', rounds: 8, strip: true,
+    icon: `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+      <rect width="100" height="100" fill="#0c1224"/>
+      <rect x="6" y="22" width="88" height="56" fill="#16203c" rx="3"/>
+      <rect x="8" y="24" width="20" height="14" rx="2" fill="#235a68" stroke="#63d6f0" stroke-width="1"/>
+      <rect x="30" y="24" width="20" height="14" rx="2" fill="#235a68" stroke="#63d6f0" stroke-width="1"/>
+      <rect x="30" y="40" width="20" height="14" rx="2" fill="#235a68" stroke="#63d6f0" stroke-width="1"/>
+      <rect x="52" y="40" width="20" height="14" rx="2" fill="#5c1b2b" stroke="#ff5a70" stroke-width="1"/>
+      <rect x="74" y="40" width="18" height="14" rx="2" fill="#552584" stroke="#c79dff" stroke-width="1"/>
+      <rect x="74" y="24" width="18" height="14" rx="2" fill="#552584" stroke="#c79dff" stroke-width="1"/>
+      <rect x="8" y="56" width="20" height="14" rx="2" fill="#1e6e46" stroke="#8df0a8" stroke-width="1"/>
+      <rect x="30" y="56" width="20" height="14" rx="2" fill="#235a68" stroke="#63d6f0" stroke-width="1"/>
+      <rect x="52" y="56" width="20" height="14" rx="2" fill="#1b2440" stroke="#2c3a63" stroke-width="1"/>
+      <rect x="74" y="56" width="18" height="14" rx="2" fill="#235a68" stroke="#63d6f0" stroke-width="1"/>
+      <rect x="8" y="24" width="20" height="14" rx="2" fill="#9c730f" stroke="#ffe08a" stroke-width="1.6"/>
+      <circle cx="18" cy="31" r="3.4" fill="#fff6cf"/>
+    </svg>`
+  },
+  {
+    id: 'flip', title: '翻牌记忆', en: 'MEMORY FLIP', color: '#4fd1c5', crgb: '79,209,197',
+    tag: '记忆力', desc: '翻开两张一样的就配成一对。三关 4×4、4×5、6×6 逐关加大。',
+    href: 'flip.html', art: 'fl', rounds: 3, strip: true
   }
 ];
 
@@ -413,17 +714,20 @@ const CLASSES = ['三（1）','三（2）','四（1）','四（2）','五（1）
 const ROWS = 8;
 
 let cls = '';
+// 班级专属链接：index.html?c=四（2），要在生成大厅之前生效
+const qsCls = (new URLSearchParams(location.search).get('c') || '').trim();
+if (qsCls) cls = qsCls;
 
 /* ---------- 预览画法 ---------- */
 function artHtml(kind){
   if (kind === 'jz'){
-    // 按真实棋盘画：6×6 网格、三对同色端点、一条折线连一笔
+    // 6×6 棋盘：画一局已经连完的图，四色各走一条锯齿路线，铺满整张图
     const G = 6, R = .29;
     const paths = [
-      { c: '#ff6b6b', pts: [[0,0],[0,1],[2,1],[2,0]] },
-      { c: '#ffd166', pts: [[4,0],[5,0],[5,2],[4,2]] },
-      { c: '#4cc9f0', pts: [[1,3],[1,5],[4,5]] },
-      { c: '#7be495', pts: [[3,3],[3,4]] }
+      { c: '#ff6b6b', pts: [[0,0],[0,1],[1,1],[1,0],[2,0],[2,1],[3,1],[3,0],[4,0],[4,1],[5,1],[5,0]] },
+      { c: '#ffd166', pts: [[0,2],[0,3],[1,3],[1,2],[2,2],[2,3],[3,3],[3,2],[4,2],[4,3],[5,3],[5,2]] },
+      { c: '#4cc9f0', pts: [[0,4],[1,4],[2,4],[2,5],[1,5],[0,5]] },
+      { c: '#7be495', pts: [[3,4],[3,5],[4,5],[5,5],[5,4],[4,4]] }
     ];
     const grid = Array.from({ length: G - 1 }, (_, i) => i + 1)
       .map(i => `<line x1="${i}" y1="0" x2="${i}" y2="${G}"/><line x1="0" y1="${i}" x2="${G}" y2="${i}"/>`).join('');
@@ -452,6 +756,129 @@ function artHtml(kind){
     const dots = pts.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="4.6"/>`).join('');
     return `<div class="art"><div class="art-yb">
       <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">${lines}${dots}</svg>
+    </div></div>`;
+  }
+  if (kind === 'wh'){
+    // 打地鼠：3×3 草坪洞口，中间冒地鼠，右上角冒兔子
+    const holes = [[24,30],[52,26],[79,33],[21,58],[51,56],[81,62],[26,84],[53,86],[80,84]];
+    const hole = ([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="10.5" ry="5.2" fill="#0a1a11"/>
+      <ellipse cx="${x}" cy="${y - 1.4}" rx="10.5" ry="4" fill="#040c07"/>`;
+    return `<div class="art"><div class="shot-in">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+        <rect width="100" height="100" fill="#15371f"/>
+        <g opacity=".5">${[12, 30, 48, 66, 84].map(y =>
+          `<rect x="0" y="${y}" width="100" height="1.6" fill="#1d4a29"/>`).join('')}</g>
+        ${holes.map(hole).join('')}
+        <g>
+          <ellipse cx="52" cy="48" rx="12" ry="12.5" fill="#a26a36"/>
+          <ellipse cx="52" cy="52" rx="9" ry="7" fill="#f5dfc4"/>
+          <circle cx="46" cy="45" r="2.4" fill="#241a12"/><circle cx="58" cy="45" r="2.4" fill="#241a12"/>
+          <ellipse cx="52" cy="49" rx="2.6" ry="1.8" fill="#f08fa0"/>
+          <rect x="49" y="52" width="1.6" height="4" rx=".8" fill="#fff"/>
+          <rect x="52.8" y="52" width="1.6" height="4" rx=".8" fill="#fff"/>
+        </g>
+        <g>
+          <ellipse cx="80" cy="24" rx="8.5" ry="7.5" fill="#f4f2f8"/>
+          <ellipse cx="75.5" cy="12" rx="2.2" ry="5" fill="#f4f2f8"/>
+          <ellipse cx="84.5" cy="12" rx="2.2" ry="5" fill="#f4f2f8"/>
+          <circle cx="77.5" cy="23" r="1.5" fill="#2a2333"/><circle cx="82.5" cy="23" r="1.5" fill="#2a2333"/>
+          <ellipse cx="80" cy="26.5" rx="2" ry="1.4" fill="#f096a8"/>
+        </g>
+        <path d="M14 10 l1.8 5 5 1.8 -5 1.8 -1.8 5 -1.8 -5 -5 -1.8 5 -1.8z" fill="#ffe7a3" opacity=".85"/>
+      </svg></div></div>`;
+  }
+  if (kind === 'st'){
+    // 颜色反应：写着“蓝”却是红字，下面九宫格九种颜色
+    const cols = ['#ff4b5c', '#ff8f2e', '#ffd23f', '#38e08c', '#22e0e0', '#35a8ff', '#a98bff', '#ff6ec7', '#c8d3e8'];
+    const S = 17, GP = 4, X0 = (100 - (S * 3 + GP * 2)) / 2;
+    const cells = cols.map((c, i) => {
+      const r = Math.floor(i / 3), q = i % 3;
+      return `<rect x="${X0 + q * (S + GP)}" y="${34 + r * (S + GP)}" width="${S}" height="${S}" rx="4"
+        fill="${c}" opacity=".92"/>`;
+    }).join('');
+    return `<div class="art"><div class="shot-in">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+        <rect width="100" height="100" fill="#0d1424"/>
+        <text x="50" y="26" text-anchor="middle" font-size="24" font-weight="900"
+          font-family="Microsoft YaHei,sans-serif" fill="#ff4b5c">蓝</text>
+        ${cells}
+      </svg></div></div>`;
+  }
+  if (kind === 'pj'){
+    // 盘迹：7×5 不规则盘（右上缺一块），走到一半（起/终 + 红障碍 + 紫传送）
+    const AW = 7, AH = 5, CC = 12.2;
+    const X0 = (100 - AW * CC) / 2, Y0 = (100 - AH * CC) / 2 + 2;
+    const holes = [[4, 0], [5, 0], [6, 0]];
+    const walls = [[4, 2], [3, 3]];
+    const tps = [[5, 1], [1, 2]];
+    const lit = [[0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [4, 1]];
+    const key = (x, y) => x + ',' + y;
+    const holeSet = new Set(holes.map(q => key(q[0], q[1])));
+    const wset = new Set(walls.map(q => key(q[0], q[1])));
+    const tset = new Set(tps.map(q => key(q[0], q[1])));
+    const on = new Set(lit.map(q => key(q[0], q[1])));
+    let cells = '';
+    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+      const k = key(x, y);
+      if (holeSet.has(k)) continue;
+      let fill = '#1b2440', stroke = '#2c3a63', sw = .5;
+      if (wset.has(k)) { fill = '#5c1b2b'; stroke = '#ff5a70'; }
+      else if (tset.has(k)) { fill = '#552584'; stroke = '#c79dff'; }
+      else if (on.has(k)) { fill = '#235a68'; stroke = '#63d6f0'; }
+      cells += `<rect x="${X0 + x * CC + .2}" y="${Y0 + y * CC + .2}" width="${CC - .4}" height="${CC - .4}" rx=".7" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    }
+    const mark = (x, y, t, fill, st, fs) =>
+      `<rect x="${X0 + x * CC + .2}" y="${Y0 + y * CC + .2}" width="${CC - .4}" height="${CC - .4}" rx=".7" fill="${fill}" stroke="${st}" stroke-width="1.1"/>`
+      + `<text x="${X0 + x * CC + CC / 2}" y="${Y0 + y * CC + CC / 2}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="900" font-family="Microsoft YaHei,sans-serif" fill="#ffffff">${t}</text>`;
+    const tpTag = (x, y, t) =>
+      `<text x="${X0 + x * CC + CC / 2}" y="${Y0 + y * CC + CC / 2}" text-anchor="middle" dominant-baseline="central" font-size="${CC * 0.5}" font-weight="900" font-family="Microsoft YaHei,sans-serif" fill="#ffffff">${t}</text>`;
+    return `<div class="art"><div class="shot-in">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+        <rect width="100" height="100" fill="#0b1220"/>
+        ${cells}
+        ${tpTag(5, 1, '1')}${tpTag(1, 2, '1')}
+        ${mark(0, 3, '起', '#9c730f', '#ffe08a', CC * 0.5)}
+        ${mark(5, 4, '终', '#1e6e46', '#8df0a8', CC * 0.5)}
+      </svg></div></div>`;
+  }
+  if (kind === 'fl'){
+    // 翻牌记忆：4×4 十六张，一对「日」已配对，另翻开「曰」「己」两张形近字，其余还是背面
+    const FN = 4, FCS = 18.2, FGP = 3.6;
+    const total = FN * FCS + (FN - 1) * FGP;
+    const X0 = (100 - total) / 2, Y0 = (100 - total) / 2;
+    const opened = { 1: { ch: '日', done: 1 }, 6: { ch: '曰' }, 11: { ch: '日', done: 1 }, 13: { ch: '己' } };
+    let cells = '';
+    for (let r = 0; r < FN; r++) for (let col = 0; col < FN; col++) {
+      const i = r * FN + col;
+      const x = X0 + col * (FCS + FGP), y = Y0 + r * (FCS + FGP);
+      const o = opened[i];
+      if (o) {
+        cells += `<rect x="${x}" y="${y}" width="${FCS}" height="${FCS}" rx="2.6" fill="#1d2a4d" stroke="${o.done ? '#5ce08a' : '#5f74ad'}" stroke-width="${o.done ? 1.3 : 1}"/>`
+          + `<text x="${x + FCS / 2}" y="${y + FCS / 2}" text-anchor="middle" dominant-baseline="central" font-size="${(FCS * .56).toFixed(1)}" font-weight="900" font-family="Microsoft YaHei,sans-serif" fill="#ffe9b8">${o.ch}</text>`;
+      } else {
+        cells += `<rect x="${x}" y="${y}" width="${FCS}" height="${FCS}" rx="2.6" fill="#2b3c66" stroke="#4a5f96" stroke-width="1"/>`
+          + `<text x="${x + FCS / 2}" y="${y + FCS / 2}" text-anchor="middle" dominant-baseline="central" font-size="${(FCS * .44).toFixed(1)}" font-weight="900" font-family="Microsoft YaHei,sans-serif" fill="#7289c9">?</text>`;
+      }
+    }
+    return `<div class="art"><div class="shot-in">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+        <rect width="100" height="100" fill="#101a30"/>
+        ${cells}
+      </svg></div></div>`;
+  }
+  if (kind === 'mz'){
+    // 迷宫走线：简洁版封面，5×5 迷宫 + 一条真实通路
+    return `<div class="art"><div class="shot-in">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+        <rect width="100" height="100" fill="#0b1220"/>
+        <rect x="7" y="7" width="86" height="86" fill="#13291f" rx="1.6"/>
+        <path class="mz-wall-path" d="M8 8L24.8 8M8 8L8 24.8M24.8 8L41.6 8M24.8 8L24.8 24.8M41.6 8L58.4 8M58.4 8L75.2 8M75.2 8L92 8M92 8L92 24.8M8 24.8L8 41.6M24.8 24.8L41.6 24.8M24.8 24.8L24.8 41.6M41.6 24.8L58.4 24.8M75.2 24.8L75.2 41.6M92 24.8L92 41.6M8 41.6L8 58.4M24.8 41.6L24.8 58.4M41.6 41.6L58.4 41.6M41.6 41.6L41.6 58.4M58.4 41.6L75.2 41.6M58.4 41.6L58.4 58.4M92 41.6L92 58.4M8 58.4L8 75.2M41.6 58.4L41.6 75.2M58.4 58.4L58.4 75.2M75.2 58.4L92 58.4M92 58.4L92 75.2M8 75.2L24.8 75.2M8 75.2L8 92M8 92L24.8 92M24.8 75.2L41.6 75.2M24.8 92L41.6 92M41.6 92L58.4 92M58.4 75.2L75.2 75.2M58.4 92L75.2 92M75.2 92L92 92M92 75.2L92 92"/>
+        <g class="mz-trace"><polyline points="16.4,16.4 16.4,33.2 16.4,50 16.4,66.8 33.2,66.8 33.2,50 33.2,33.2 50,33.2 66.8,33.2 66.8,16.4 83.6,16.4 83.6,33.2 83.6,50 66.8,50 66.8,66.8 83.6,66.8 83.6,83.6"/></g>
+        <circle class="mz-ball-halo" cx="16.4" cy="16.4" r="4.4"/>
+        <circle class="mz-ball" cx="16.4" cy="16.4" r="2.6"/>
+        <rect class="mz-exit" x="81.2" y="81.2" width="4.8" height="4.8" rx="1"/>
+        <text class="mz-tag exit" x="83.6" y="84.8" text-anchor="middle">终</text>
+      </svg>
     </div></div>`;
   }
   return `<div class="art"><div class="art-dec">
@@ -488,31 +915,90 @@ function cabHtml(g){
   </article>`;
 }
 
+/* 每台机台右侧的三张榜：全校 / 本班 / 本周 */
 function rankHtml(g){
-  return `<aside class="rankbox" style="--c:${g.color};--crgb:${g.crgb}" data-rk="${g.id}">
-    <div class="rb-title"><b>${g.title}</b> 榜</div>
-    <div class="rb-sub" data-sub="${g.id}">${cls ? cls + ' 班' : '全部班级'}</div>
-    <div class="rb-cols"><span>名次</span><span>姓名</span><span>最好成绩</span></div>
-    <div class="rb-rows" data-rows="${g.id}"><div class="rb-empty">读取中…</div></div>
-    <div class="rb-foot"><span data-foot="${g.id}"></span><span>每人取最快一次</span></div>
-  </aside>`;
+  return '<div class="rkset">' + [['all', '全校榜'], ['cls', '本班榜'], ['week', '本周榜']].map(([m, t]) =>
+    `<div class="rankbox" data-rk="${g.id}" data-mode="${m}">
+       <div class="rk-h">${t}<em data-rkcnt>—</em></div>
+       <div class="rb-rows"></div>
+     </div>`).join('') + '</div>';
 }
 
-document.getElementById('hall').innerHTML = GAMES.map(g =>
-  `<div class="pair">${cabHtml(g)}${rankHtml(g)}</div>`
-).join('') + `<div class="pair empty">
-  <div class="slot">
-    <div class="slot-in">
-      <div class="slot-t">NEXT · 下一批机台</div>
-      <ul>
-        <li><b>反应灯</b> 变色的一瞬间按下去</li>
-        <li><b>记忆序列</b> 记住闪过的顺序</li>
-        <li><b>24 点</b> 四个数字凑出目标</li>
-      </ul>
-      <div class="slot-f">想先玩哪个，跟老师说一声</div>
+/* 一次只放一台机台：大图 + 三个榜，左右翻页，底部缩略图 */
+function slideHtml(g, i){
+  return `<article class="slide${i === 0 ? ' on' : ''}" data-idx="${i}" style="--c:${g.color};--crgb:${g.crgb}">
+    <div class="cab">
+      <div class="marquee"><i></i><span>${g.en}</span><i></i></div>
+      <div class="cab-body">
+        <div class="cab-screen">${artHtml(g.art)}</div>
+        <div class="cab-panel">
+          <div class="stick"><span></span></div>
+          <div class="pickbox">
+            <div class="picktip">先选人数，再点「开始游戏」</div>
+            <div class="cab-picks">
+              <button class="pick" data-num="1">1 人</button>
+              <button class="pick" data-num="2">2 人</button>
+              <button class="pick" data-num="3">3 人</button>
+              <button class="pick on" data-num="4">4 人</button>
+            </div>
+            <button class="go-run" data-go="${g.id}">开始游戏</button>
+          </div>
+          <div class="knobs"><b></b><b></b><b></b></div>
+        </div>
+      </div>
+      <div class="cab-foot"></div>
     </div>
-  </div>
-</div>`;
+    <div class="rcol">
+      <div class="rhead">
+        <div class="rmain">
+          <h2>${g.title}</h2>
+          <div class="en">${g.en}</div>
+        </div>
+        <div class="rtext">
+          <div class="tags"><em>${g.tag}</em><span>关数 ${g.rounds}</span><span>榜上 <b id="cnt-${g.id}">—</b> 人</span></div>
+          <p>${g.desc}</p>
+        </div>
+      </div>
+      ${rankHtml(g)}
+    </div>
+  </article>`;
+}
+
+const THUMBS = GAMES.map((g, i) =>
+  `<button class="thumb${i === 0 ? ' on' : ''}" data-idx="${i}" style="--c:${g.color};--crgb:${g.crgb}" title="${g.title}">
+     <div class="th-art">${artHtml(g.art)}</div><span>${g.title}</span>
+   </button>`).join('');
+
+document.getElementById('hall').innerHTML =
+  `<div class="stage">
+     <div class="deck">${GAMES.map(slideHtml).join('')}</div>
+   </div>
+   <div class="thumbs">
+     <button class="nav nav-prev" data-nav="-1" aria-label="上一个">‹</button>
+     ${THUMBS}
+     <button class="nav nav-next" data-nav="1" aria-label="下一个">›</button>
+   </div>`;
+
+let curSlide = 0;
+function goSlide(i){
+  const len = GAMES.length;
+  curSlide = ((i % len) + len) % len;
+  document.querySelectorAll('.slide').forEach((el, k) => el.classList.toggle('on', k === curSlide));
+  document.querySelectorAll('.thumbs .thumb').forEach((el, k) => el.classList.toggle('on', k === curSlide));
+  loadRank(GAMES[curSlide]);
+}
+document.getElementById('hall').addEventListener('click', e => {
+  const nav = e.target.closest('.nav');
+  if (nav){ goSlide(curSlide + Number(nav.dataset.nav)); return; }
+  const th = e.target.closest('.thumb');
+  if (th){ goSlide(Number(th.dataset.idx)); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') goSlide(curSlide - 1);
+  else if (e.key === 'ArrowRight') goSlide(curSlide + 1);
+});
+window.addEventListener('DOMContentLoaded', () => loadRank(GAMES[0]));
+
 
 /* ---------- 班级选择 ---------- */
 function paintCls(){
@@ -521,20 +1007,24 @@ function paintCls(){
     if (sub) sub.textContent = cls ? cls + ' 班' : '全部班级';
   });
 }
-// 班级专属链接：index.html?c=四（2），要在首次加载之前生效
-const qsCls = (new URLSearchParams(location.search).get('c') || '').trim();
-if (qsCls) cls = qsCls;
-
+// 班级专属链接：index.html?c=四（2），已在上面生效
 paintCls();
 
 /* ---------- 进入游戏：自动带上同一个班级 ---------- */
-function gameUrl(g){
-  return g.href + (cls ? '?c=' + encodeURIComponent(cls) : '');
+function gameUrl(g, n){
+  return g.href + (cls ? '?c=' + encodeURIComponent(cls) : '') + (n ? '&n=' + n : '');
 }
 
 document.getElementById('hall').onclick = e => {
-  const row = e.target.closest('.rbrow');
-  if (row && row.dataset.go){ location.href = row.dataset.go; return; }
+  // 人数按钮只切换选中，不跳转；点下面的「开始游戏」才进游戏
+  const pk = e.target.closest('.pick[data-num]');
+  if (pk){
+    const box = pk.closest('.cab-picks');
+    if (box) box.querySelectorAll('.pick').forEach(x => x.classList.toggle('on', x === pk));
+    const tip = pk.closest('.pickbox')?.querySelector('.picktip');
+    if (tip) tip.textContent = '已选 ' + pk.dataset.num + ' 人 · 点「开始游戏」';
+    return;
+  }
   const b = e.target.closest('button[data-go]');
   if (!b) return;
   const g = GAMES.find(x => x.id === b.dataset.go);
@@ -542,7 +1032,9 @@ document.getElementById('hall').onclick = e => {
     b.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}], {duration:320});
     return;
   }
-  location.href = gameUrl(g);
+  const slideEl = b.closest('.slide');
+  const picked = slideEl && slideEl.querySelector('.cab-picks .pick.on');
+  location.href = gameUrl(g, picked ? Number(picked.dataset.num) : 4);
 };
 
 
@@ -563,71 +1055,124 @@ const rosterLayer = document.getElementById('rosterLayer');
 const rosterInput = document.getElementById('rosterInput');
 const rosterCnt = document.getElementById('rosterCnt');
 const rosterCls = document.getElementById('rosterCls');
-const rosterSave = document.getElementById('rosterSave');
 
 function paintCnt(msg){
   if (msg){ rosterCnt.innerHTML = msg; return; }
   const n = splitNames(rosterInput.value).length;
-  rosterCnt.innerHTML = '当前名单 <b>' + n + '</b> 人';
+  rosterCnt.innerHTML = '服务器名单 <b>' + n + '</b> 人（只读）';
 }
 
 function openRoster(){
-  rosterDirty = false;
   rosterCls.textContent = cls ? cls + ' 班' : '';
 
   rosterInput.value = cls ? readRoster(cls).join('\n') : '';
-  rosterInput.disabled = !cls;
-  rosterSave.disabled = !cls;
   document.getElementById('rosterReload').disabled = !cls;
   rosterInput.placeholder = cls
-    ? '一行一个名字，也可以从 Excel 或表格里复制一整列直接粘进来\n张三\n李四\n王五'
-    : '这个页面没有带班级参数。请从本班专属链接进入（例如 index.html?c=三（2））后再导入名单。';
+    ? '正在从服务器读取本班名单…'
+    : '这个页面没有带班级参数。请从本班专属链接进入。';
   paintCnt(cls ? '' : '未指定班级');
   rosterLayer.classList.add('show');
-  if (cls) setTimeout(() => rosterInput.focus(), 60);
   if (cls) syncRoster();
 }
 
-let rosterDirty = false;
+let rosterDirty = false;   // 保留占位：名单现在是只读的，不再有编辑态
 
+/* 双击本地文件打开时浏览器不许读 roster.json，这里内置一份预览名单（学生用网址打开时永走服务器） */
+var ROSTER_EMBED = {"三（1）":["曹可馨","方宇航","冯蒙易","冯佩灵","韩嘉旭","胡海锋","胡浩铭","胡昕宇","黄沐阳","黄欣宇","江玉竹","曾楚轩","蒋东耀","黎明皓","李思雯","刘溪","刘雨曦","刘昱迪","潘嘉奕","潘诗怡","邱锦瀚","邱紫钰","陈紫怡","史涵麟","汤玉龙","汪以初","王浩睿","吴则勉","熊玺耀","严茹玉","杨佳玉","姚天佑","袁卿冉","程舒雯","占峻辰","张嘉毅","钟一玲","朱婧婕","王诗涵","赵婧彤","胡俊林","金歆恬","董宸浩","都柏楠","杜言蹊","范家乐","方沐尧","刘锦诚"],"三（2）":["王文涛","胡唯昆","钟婉晴","徐佳雯","董锦滨","张嘉乐","范君瑞","徐木海","刘圣强","冯子浩","汪炎彬","黄雨烽","余光祥","朱佳志","高彩权","万智轩","石任哲","汪皓宁","余乐轩","张宗旭","李璧霖","洪豫轩","郭丹尼","冯凯睿","叶圣淦","汪诗琪","张莹雪","江欣然","余晨妍","曹芷怡","张芯悦","程思颖","陈梓萱","张唯一","许婉萍","余诗曼","刘子妤","周林溪","曹凌嫣","赫若菱","范梓琳","杜林彤","吴琳桐","邵佳琪","汪之晟","万思琪"],"四（1）":["王雪","张宇皓","金筱晶","胡振宇","李建欢","王昱翔","叶志远","黄诗颖","程安俊","陈凯阳","余志文","邵逸晨","彭语芯","胡梓欣","王子诺","王可馨","江政宇","叶宇轩","童浩宇","郭陈一墨","宋哲熙","江欣璐","邵鸣权","孙皓轩","刘亦妮","梁逸帆","王子妤","李佳怡","吴悠","柳雨薇","肖忻怡","蒋月霖","张柯蕊","张涵睿","占梓豪","周瑞谦","詹瑾瑶","柳子墨","戴恩佐","鄢睿伊","洪成宇","余佑泽","陈乐之","王梓诺"],"四（2）":["陈逸轩","陈宇皓","杜芸汐","范语楠","韩俊旭","黄铭昊","金益辉","李匡羽","李祖俊","刘非凡","刘昭琳","马一顺","全佳彤","沈舒妍","盛书磊","汪孝贤","王辰硕","文新宇","吴烨辰","吴奕墨","熊朗财","徐佳怡","徐伟强","徐泽轩","杨丹青","叶辰夕","于泽辉","余凌睿","余学伟","余艺菲","余子荀","喻梓妍","张云菲","郑智璇","朱承浩","朱志凌","吴静瑶","查祖衡","徐诗诗","廖俊泽","邱晗陌"],"五（1）":["张琳琅","刘书玥","童艺","徐可","胡欧伊","曹振翔","张训榜","盛煜城","余润昇","曹懿歌","汪妮","欧阳靖雪","金安然","聂子轩","王博文","李诗谊","刘振昊","江晨昊","张学骞","李可欣","刘雨桐","曲冠杰","程月源","胡锦程","吴晨玉","杨晓杰","王家阳","宁璟天","张溢晨","江钰璐","项宇彤","陈怡岚","向馨晨","叶瑞雅","方斯可","周宇扬","汪梓涵","胡靖宇","廖苏航","叶芳琪","徐盛乐"],"五（2）":["陈羽菲","邱勇盛","邹诺希","林诗雨","王梓彤","刘文锦","吴艾丽","高紫荌","江依婷","喻梓萌","朱语嫣","钟婉莹","郑春钒","陈亦泽","曾海亿","刘圣雨","段子轩","段子昆","邹令航","郝若晴","余浩宇","张美琪","程语恬","戴铭杰","朱景辰","徐若熙","朱婧婵","冯雨嘉","叶世雅","刘骏熙","万浩丁","冯可馨","邱锦妍","徐宸轩","杨瑜萱","刘苏航","黄雨晴","汪紫蕊","徐雨欣","余佑涵","吴享振"],"六（1）":["余昊萱","韩蕙筠","喻俊尧","詹子玉","涂瑜熙","刘永诚","刘永信","吴静怡","韩思佳","汤梦琦","张晨馨","江子梦","叶欣阳","胡佳怡","徐若曦","邓语轩","余艾妮","阮宝毅","杨易可","吴文祥","彭哲瀚","周子祺","吕子康","董梓琛","任俊洁","陆一凡","梁梦瑶","高乐颜","史思敏","项子疆","朱雨麒","江青阳","马馨萍","周年瑞","钟梓洋","杨馨晨","王嘉钰","彭圣棋","段依晨","余雅君","张沁媛","冯唐启","程子腾","余晨雪","胡华睿","董梓豪","冯雨轩","曾思微","刘轩","余萌萌","单美琴","李雨晨","盛子怡","胡明慧","朱子成","汪欣阳","叶浩铭","徐琴","徐峻熙","朱宗伟","李宗远","洪子默","王熙诺","刘若曦"]};
+
+/* 班级名写法宽容：全角/半角括号、空格、「班」字都不影响匹配 */
+function normCls(s){
+  return String(s == null ? '' : s).replace(/\s+/g, '')
+    .replace(/（/g, '(').replace(/）/g, ')').replace(/班$/, '');
+}
 function pickRoster(j, c){
   if (Array.isArray(j)) return j;
-  return (j && (j[c] || (j.classes && j.classes[c]))) || [];
+  const map = (j && (j.classes || j)) || {};
+  const key = normCls(c);
+  const hit = Object.keys(map).find(k => normCls(k) === key);
+  if (hit) return map[hit] || [];
+  return map[c] || [];
 }
 
-async function syncRoster(force){
+function xhrText(u){
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open('GET', u, true);
+    x.onload = () => (x.status >= 200 && x.status < 300) ? res(x.responseText) : rej(new Error('HTTP ' + x.status));
+    x.onerror = () => rej(new Error('网络请求被拦下'));
+    x.send();
+  });
+}
+
+function whyFailed(e){
+  if (location.protocol === 'file:')
+    return '页面是<b>双击本地文件</b>打开的，浏览器不允许它读 roster.json，页面里也没有内置这个班的名单。';
+  if (e && e.message && /HTTP 404/.test(e.message))
+    return '服务器上没有 roster.json（HTTP 404）。<br>请确认 roster.json 已上传到仓库根目录，和 index.html 放在一起';
+  if (e && e.message && /HTTP/.test(e.message))
+    return '服务器返回 ' + escHtml(e.message) + '，稍后再点一次「刷新名单」';
+  return '读取失败（' + escHtml((e && e.message) || '网络未响应') + '）。<br>检查这台机器能不能打开 GitHub 上的本班链接，或换个网络再点「刷新名单」';
+}
+
+/* 双击本地文件（file://）时用页面内置名单兜底，仅预览用 */
+function embedFallback(force){
+  const arr = pickRoster(ROSTER_EMBED, cls).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+  if (!arr.length){ if (force) paintCnt(whyFailed()); return false; }
+  if (!readRoster(cls).length) saveRoster(cls, arr);
+  rosterInput.value = readRoster(cls).join('\n');
+  paintCnt('本地文件打开，已用<b>页面内置的预览名单</b> ' + arr.length + ' 人<br><span style="color:#ffc04d">学生请用网址打开本班链接，那时读的是服务器上的最新名单</span>');
+  return true;
+}
+function escHtml(s){
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function syncRoster(force, retried){
   if (!cls) return;
+  let txt = '', srvTs = 0;
   try {
     const r = await fetch('roster.json' + (force ? '?t=' + Date.now() : ''), { cache: 'no-store' });
-    if (!r.ok) { if (force) paintCnt('没读到 roster.json（404），检查文件是否在根目录'); return; }
-    const j = await r.json();
-    const arr = pickRoster(j, cls).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
-    if (!arr.length) { if (force) paintCnt('服务器上还没有这个班的名单'); return; }
-    const localTs = Number(localStorage.getItem(TSK(cls))) || 0;
-    const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
-    if (!force && localTs && srvTs && localTs > srvTs && readRoster(cls).length) return;   // 本机改过且更新，保留本机；本机空的不挡
-    try { localStorage.setItem(NK(cls), JSON.stringify(arr)); } catch (e) { }
-    if (force) { try { localStorage.removeItem(TSK(cls)); } catch (e) { } }   // 强制跟服务器一致，取消本机覆盖
-    if (rosterDirty && !force) return;                 // 老师正在改，别覆盖
-    rosterInput.value = arr.join('\n');
-    rosterDirty = false;
-    paintCnt((force ? '已按服务器名单重新读取 <b>' : '已读取服务器上的名单 <b>') + arr.length + '</b> 人');
-  } catch (e) { if (force) paintCnt('读取失败，检查网络'); }
+    srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    txt = await r.text();
+  } catch (e) {
+    if (!retried){                                  // 网络抖一下就自己再试一次
+      if (force) paintCnt('读取中…（第一次没成功，正在重试）');
+      setTimeout(() => syncRoster(force, true), 1200);
+      return;
+    }
+    try { txt = await xhrText('roster.json' + (force ? '?t=' + Date.now() : '')); }
+    catch (e2){
+      if (location.protocol === 'file:' && embedFallback(force)) return;
+      if (force) paintCnt(whyFailed(e));
+      return;
+    }
+  }
+  let j;
+  try { j = JSON.parse(String(txt).replace(/^\uFEFF/, '').trim()); }
+  catch (e) {
+    if (force) paintCnt('roster.json 内容不是有效 JSON（可能是编码或格式被改坏）。<br>用记事本另存为 UTF-8 后再上传');
+    return;
+  }
+  const arr = pickRoster(j, cls).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+  if (!arr.length){
+    if (force){
+      const keys = Array.isArray(j) ? [] : Object.keys(j.classes || j).filter(k => k !== 'classes');
+      paintCnt('服务器名单里没有「' + escHtml(cls) + '」这个班。' + (keys.length
+        ? '<br>现在文件里有：' + keys.map(k => escHtml(k)).join('、') + '<br>本班链接的参数要和这里写法一致'
+        : ''));
+    }
+    return;
+  }
+  try { localStorage.setItem(NK(cls), JSON.stringify(arr)); } catch (e) { }
+  rosterInput.value = arr.join('\n');
+  paintCnt((force ? '已按服务器名单重新读取 <b>' : '已读取服务器上的名单 <b>') + arr.length + '</b> 人');
 }
 
 document.getElementById('rosterBtn').onclick = openRoster;
 document.getElementById('rosterReload').onclick = () => { paintCnt('读取中…'); syncRoster(true); };
 document.getElementById('rosterClose').onclick = () => rosterLayer.classList.remove('show');
 rosterLayer.onclick = e => { if (e.target === rosterLayer) rosterLayer.classList.remove('show'); };
-rosterInput.oninput = () => { rosterDirty = true; if (cls) paintCnt(); };
-rosterSave.onclick = () => {
-  if (!cls) return;
-  const arr = splitNames(rosterInput.value);
-  saveRoster(cls, arr);
-  rosterDirty = false;
-  rosterInput.value = arr.join('\n');
-  paintCnt('已保存 <b>' + arr.length + '</b> 人（本机生效）· 要让所有设备都读到，请更新网站上的 roster.json');
-};
 
 /* ---------- 数据 ---------- */
 const fmt = ms => {
@@ -640,6 +1185,9 @@ const fmtShort = ms => {
   if (ms < 60000) return (ms / 1000).toFixed(3) + '秒';
   return Math.floor(ms / 60000) + '分' + ((ms % 60000) / 1000).toFixed(3) + '秒';
 };
+const fmtRank = (g, v) => g.metric === 'score' ? v + ' 分'
+  : (v < 60000 ? (v / 1000).toFixed(2) + 's'
+    : Math.floor(v / 60000) + ':' + ((v % 60000) / 1000).toFixed(1).padStart(4, '0'));
 const maskName = n => { const s = String(n || ''); return s.length <= 1 ? (s || '—') : s[0] + '＊'; };
 
 async function getJson(path){
@@ -648,56 +1196,119 @@ async function getJson(path){
   return r.json();
 }
 
-const LOADVER = {};
-async function loadGame(g){
-  const v = (LOADVER[g.id] = (LOADVER[g.id] || 0) + 1);
-  const rowsEl = document.querySelector('[data-rows="' + g.id + '"]');
-  const footEl = document.querySelector('[data-foot="' + g.id + '"]');
-  const bestEl = document.querySelector('[data-best="' + g.id + '"]');
-  const cntEl = document.getElementById('cnt-' + g.id);
-  if (g.soon){
-    rowsEl.innerHTML = '<div class="rb-empty">游戏还在开发中，上线后这里会出现第一批高手。</div>';
-    footEl.textContent = '';
-    return;
-  }
-  const q = '/leaderboard?select=player_name,class_code,total_ms&game=eq.' + g.id
-    + '&season=eq.' + encodeURIComponent(SEASON)
-    + (cls ? '&class_code=eq.' + encodeURIComponent(cls) : '')
-    + '&order=total_ms.asc&limit=' + ROWS;
-  try {
-    const rows = await getJson(q);
-    if (LOADVER[g.id] !== v) return;
-    if (!rows.length){
-      rowsEl.innerHTML = '<div class="rb-empty">' + (cls ? '本班还没有人上榜，去开个头吧。' : '暂时还没有成绩。') + '</div>';
-      if (bestEl) bestEl.textContent = cls ? '本班暂无成绩' : '暂无成绩';
-      if (cntEl) cntEl.textContent = '0';
-      footEl.textContent = '0 人上榜';
-      return;
-    }
-    rowsEl.innerHTML = rows.map((r, i) => `
-      <div class="rbrow rb-click" data-go="${gameUrl(g)}">
-        <span class="n${i < 3 ? ' top' : ''}">${i + 1}</span>
-        <span class="m">${maskName(r.player_name)}</span>
-        <span class="t">${fmt(r.total_ms)}</span>
-      </div>`).join('');
-    if (bestEl) bestEl.textContent = '最快 ' + maskName(rows[0].player_name) + ' ' + fmtShort(rows[0].total_ms);
-  } catch (e){
-    rowsEl.innerHTML = '<div class="rb-empty">榜单读取失败，检查一下网络。</div>';
-    footEl.textContent = '';
-  }
-  try {
-    const r = await fetch(SB_URL + '/leaderboard?select=player_name&game=eq.' + g.id
-      + '&season=eq.' + encodeURIComponent(SEASON)
-      + (cls ? '&class_code=eq.' + encodeURIComponent(cls) : '') + '&limit=0',
-      { headers: { apikey: SB_KEY, Prefer: 'count=exact' } });
-    const n = Number(((r.headers.get('content-range') || '').split('/')[1] || '0').trim());
-    if (cntEl && !isNaN(n)) cntEl.textContent = n;
-    if (footEl && !isNaN(n)) footEl.textContent = n + ' 人上榜';
-  } catch (e){ /* 忽略 */ }
+/* ---------- 三张榜并排：全校 / 本班 / 本周（周一至周五） ---------- */
+const RK_CACHE = {};
+const RK_RETRY = {};
+const RANK_ROWS = 16;
+
+/* 本周 = 本周一 00:00 到 本周五 24:00（周六 0 点） */
+function weekRange(){
+  const now = new Date();
+  const dow = now.getDay();                       // 0 = 周日
+  const back = dow === 0 ? 6 : dow - 1;           // 距本周一几天
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, 0, 0, 0, 0);
+  const hit = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 5, 0, 0, 0, 0);
+  return { from: mon.toISOString(), to: hit.toISOString() };
 }
 
-function loadAll(){ GAMES.forEach(loadGame); }
-loadAll();
+/* 按人聚合：最好一次 + 通关次数 */
+function aggRows(g, raw){
+  const best = new Map();
+  raw.forEach(x => {
+    let d = x.detail;
+    if (typeof d === 'string'){ try { d = JSON.parse(d || '{}'); } catch (e){ d = {}; } }
+    const val = g.metric === 'score' ? Number((d && d.score) || 0) : Number(x.total_ms || 0);
+    if (!Number.isFinite(val)) return;
+    if (g.metric !== 'score' && val <= 0) return;
+    const k = (x.class_code || '') + '|' + x.player_name;
+    const prev = best.get(k);
+    if (!prev){ best.set(k, { name: x.player_name, cls: x.class_code || '', val, n: 1 }); return; }
+    prev.n++;                                        // 通关次数
+    const better = g.metric === 'score' ? val > prev.val : val < prev.val;
+    if (better) prev.val = val;                      // 最好成绩
+  });
+  return [...best.values()].sort((a, b) => g.metric === 'score' ? b.val - a.val : a.val - b.val);
+}
+
+async function fetchRows(g, week){
+  const q = ['/scores?select=player_name,class_code,total_ms,detail,created_at',
+    'game=eq.' + encodeURIComponent(g.id),
+    'season=eq.' + encodeURIComponent(SEASON),
+    'order=created_at.desc',
+    'limit=1000'];
+  if (week){
+    const r = weekRange();
+    q.splice(3, 0,
+      'created_at=gte.' + encodeURIComponent(r.from),
+      'created_at=lte.' + encodeURIComponent(r.to));
+  }
+  return await getJson(q.join('&'));
+}
+
+function paintBox(box, g, list, emptyText){
+  const cnt = box.querySelector('[data-rkcnt]');
+  const rowsEl = box.querySelector('.rb-rows');
+  if (cnt) cnt.textContent = (list.length || 0) + ' 人';
+  if (!list.length){
+    rowsEl.innerHTML = '<div class="rb-empty">' + emptyText + '</div>';
+    return;
+  }
+  rowsEl.innerHTML = list.slice(0, RANK_ROWS).map((r, i) => {
+    const isTeacher = String(r.name || '').trim() === '赵老师';   // 机器人挂的名字：整行标红，姓名不遮掩
+    return `
+    <div class="rbrow${isTeacher ? ' teacher' : ''}">
+      <span class="n${i < 3 ? ' top' : ''}">${i + 1}</span>
+      <span class="nm">${isTeacher ? '赵老师' : maskName(r.name)}</span>
+      <span class="cl">${r.cls || ''}</span>
+    </div>`;
+  }).join('');
+}
+
+function paintAll(g, data){
+  document.querySelectorAll('.rankbox[data-rk="' + g.id + '"]').forEach(b => {
+    const m = b.dataset.mode;
+    const list = data[m] || [];
+    const empty = m === 'cls'
+      ? (cls ? '本班还没人上榜' : '这个页面没带班级')
+      : (m === 'week' ? '本周一~五还没人上榜' : '全校还没人上榜');
+    paintBox(b, g, list, empty);
+  });
+  const stEl = document.getElementById('cnt-' + g.id);
+  if (stEl) stEl.textContent = String((data.all || []).length);
+}
+
+async function loadRank(g){
+  const boxes = document.querySelectorAll('.rankbox[data-rk="' + g.id + '"]');
+  if (!boxes.length) return;
+  if (RK_CACHE[g.id]){ paintAll(g, RK_CACHE[g.id]); return; }
+  try {
+    const [allRaw, weekRaw] = await Promise.all([fetchRows(g, false), fetchRows(g, true)]);
+    const data = {
+      all: aggRows(g, allRaw),
+      week: aggRows(g, weekRaw),
+      cls: cls ? aggRows(g, allRaw.filter(x => (x.class_code || '') === cls)) : []
+    };
+    RK_CACHE[g.id] = data;
+    paintAll(g, data);
+  } catch (e){
+    if (!RK_RETRY[g.id]){                  // 网络抖一次就自己再试一回，别让学生看到“读取失败”
+      RK_RETRY[g.id] = 1;
+      boxes.forEach(b => {
+        b.querySelector('.rb-rows').innerHTML = '<div class="rb-empty">榜单读取中…</div>';
+      });
+      setTimeout(() => loadRank(g), 900);
+      return;
+    }
+    boxes.forEach(b => {
+      b.querySelector('.rb-rows').innerHTML = '<div class="rb-empty">榜单读取失败</div>';
+    });
+  }
+}
+
+
+
+
+
 
 </script>
 </body>

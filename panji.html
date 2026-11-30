@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>盘迹 · 走满全盘不重复</title>
+<style>
+  :root{
+    --bg:#0d1020; --panel:#171c33; --panel2:#1e2440; --line:#2b3358;
+    --txt:#e8ecff; --dim:#8b93b8; --accent:#6ea8ff; --green:#7be495;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:radial-gradient(1200px 700px at 50% -10%, #1b2450, #0d1020 60%);
+    color:var(--txt); font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    overflow:hidden; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    touch-action:manipulation; overscroll-behavior:none;
+  }
+  #app{height:100%; display:flex; flex-direction:column; padding:4px 12px 1px;}
+  header{flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:0 4px 4px;}
+  button{
+    font-family:inherit; font-size:16px; font-weight:700; color:#fff; cursor:pointer;
+    background:linear-gradient(180deg,#3b4e80,#2a3760); border:1px solid #4b5f96;
+    padding:9px 18px; border-radius:12px; touch-action:none;
+  }
+  button:disabled{opacity:.45; cursor:default;}
+  button.primary{background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border-color:#6ea8ff;}
+  button.ghost{padding:7px 13px; font-size:14px; background:linear-gradient(180deg,#2b3358,#1d2340); border-color:#3f4a78;}
+  button.warn{background:linear-gradient(180deg,#a33f3f,#7c2a2a); border-color:#e07474;}
+  .title{display:flex; align-items:baseline; gap:12px;}
+  .title h1{margin:0; font-size:26px; letter-spacing:2px; font-weight:800;}
+  .title h1 small{font-size:14px; font-weight:600; color:var(--dim); letter-spacing:1px;}
+  .ctrl{display:flex; align-items:center; gap:10px; margin-left:auto;}
+  #status{font-size:15px; color:var(--dim); min-width:180px; text-align:right;}
+
+  #boards{flex:1; display:flex; flex-wrap:nowrap; gap:12px; min-height:0; align-items:stretch; justify-content:center;}
+  .panel{
+      width:calc((100% - 36px) / 4); max-width:none; flex:0 0 auto;
+    background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+    border-radius:18px; padding:7px 10px 6px; display:flex; flex-direction:column; min-height:0; min-width:0;
+    position:relative; overflow:hidden;
+  }
+  .boardwrap{flex:1; display:flex; align-items:flex-end; justify-content:center; min-height:0; position:relative;}
+
+  .stage{
+    position:absolute; left:0; right:0; top:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:clamp(4px,1vh,9px); padding:clamp(3px,.8vh,8px) 2px 62px; z-index:1;
+    pointer-events:none; overflow:hidden;
+  }
+  .prog{display:flex; gap:5px; width:100%; max-width:330px; padding:0 2px;}
+  .seg{
+    flex:1 1 0; height:clamp(12px,1.9vh,20px); border-radius:8px; background:#232a49; border:1px solid #39426e;
+    display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#626b93;
+  }
+  .seg.done{background:linear-gradient(180deg,#43c982,#268a56); border-color:#5ce08a; color:#eafff1;}
+  .seg.now{background:linear-gradient(180deg,#ffe07a,#e2ab2c); border-color:#fff0b8; color:#3a2a00; box-shadow:0 0 16px #ffd16666;}
+  .info-row{display:flex; align-items:center; justify-content:center; gap:16px; white-space:nowrap;}
+  .footrow{ display:none; }
+  .mini-reset{
+    font-family:inherit; font-size:15px; font-weight:800; color:#9fb4ff;
+    padding:4px 11px; border-radius:9px; background:#1b2242; border:1px solid #46528a; cursor:pointer;
+  }
+  .mini-reset:active{ background:#2a3360; }
+  .mini-reset.off{ opacity:.35; }
+  .round-label{font-size:16px; font-weight:800; color:#9fb4ff;}
+  .left-nums{font-size:16px; font-weight:800; color:#8fd8ad;}
+  .left-nums b{font-size:24px; color:#ffd166;}
+  .time{
+    font-variant-numeric:tabular-nums; font-size:clamp(28px,5vh,58px); font-weight:900;
+    color:#cfe0ff; letter-spacing:2px; line-height:1; text-shadow:0 4px 18px #0008;
+  }
+  .time.small{font-size:clamp(20px,3vh,32px); color:#ffe7a3;}
+  .stage-tip{font-size:13px; color:#6b749b; letter-spacing:1px; text-align:center; line-height:1.4; min-height:18px;}
+  .stage-tip.hot{color:#ffb3c0;}
+
+  .mirrorbox{ display:flex; justify-content:center; align-items:center; flex:0 0 auto; width:100%; }
+  .mirror{ display:block; background:#101528; border:1px solid #2c3559; border-radius:9px; box-shadow:inset 0 0 14px #00000066; overflow:hidden; }
+  .mirror rect.m{ fill:#1b2440; stroke:#2c3a63; stroke-width:.06; }
+  .mirror rect.m.wall{ fill:#5c1b2b; stroke:#ff5a70; }
+  .mirror rect.m.portal{ fill:#552584; stroke:#c79dff; }
+  .mirror rect.m.start{ fill:#9c730f; stroke:#ffe08a; }
+  .mirror rect.m.end{ fill:#1e6e46; stroke:#8df0a8; }
+  .mirror rect.m.used{ fill:#235a68; stroke:#63d6f0; }
+  .mirror rect.m.now{ fill:#7fe6ff; stroke:#ffffff; }
+  .mirror rect.m.opt{ stroke:#7be495; stroke-width:.09; }
+  .graphwrap{flex:0 0 auto; display:flex; align-items:flex-end; justify-content:center; min-height:0; position:relative; z-index:2;}
+  .graph{
+    display:block; background:#0f1428; border:1px solid #354070; border-radius:14px;
+    touch-action:none; user-select:none; -webkit-user-select:none;
+    box-shadow:0 6px 18px #0007, inset 0 0 26px #00000055;
+    transition:filter .25s, opacity .25s;
+  }
+  .graph.pre{ filter:blur(6px) saturate(.5) brightness(.62); }
+  .graph.dim{ filter:saturate(.4) brightness(.62); opacity:.55; }
+  .graph line.e{ stroke:#3b4470; stroke-width:1.05; stroke-linecap:round; }
+  .graph line.e.on{ stroke:#b6f4ff; stroke-width:2.8; filter:drop-shadow(0 0 3px #7fe6ff); }
+  .graph line.e.hint{ stroke:#ffd166; animation:edgePulse .9s ease-in-out infinite; }
+  @keyframes edgePulse{ 0%,100%{ stroke:#ffd16655; } 50%{ stroke:#ffd166; } }
+  .graph circle.nd{ fill:#242b48; stroke:#8393cc; stroke-width:.9; transition:fill .12s, stroke .12s; }
+  .graph circle.nd.touched{ fill:#1b4444; stroke:#5ec8e0; }
+  .graph circle.nd.opt{ fill:#3d3418; stroke:#ffd166; stroke-width:1.1; }
+  .graph circle.nd.now{ fill:#ffe07a; stroke:#fff6cf; stroke-width:1.4; filter:drop-shadow(0 0 3.4px #ffd166); }
+  .graph circle.nd.bad{ fill:#7a2334; stroke:#ff8fa1; }
+  .graph circle.hitarea{ fill:transparent; cursor:pointer; }
+
+  .cover{
+    position:absolute; left:50%; transform:translateX(-50%); bottom:6px;
+    display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:6;
+  }
+  .ready-btn{
+    pointer-events:auto; font-size:27px; font-weight:800; letter-spacing:3px;
+    padding:15px 40px; border-radius:18px;
+    background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border:1px solid #6ea8ff;
+    box-shadow:0 10px 28px #000a;
+  }
+  .ready-btn.on{ background:linear-gradient(180deg,#2f9c64,#1e6f47); border-color:#5ce08a; color:#dcffe9; box-shadow:0 0 18px #5ce08a55; }
+  .count{
+    display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    font-size:132px; font-weight:800; line-height:1; color:#ffd166; text-shadow:0 6px 26px #0009; z-index:8;
+  }
+  .count.show{ display:block; }
+  .stage.cd .prog, .stage.cd .info-row, .stage.cd .time, .stage.cd .stage-tip, .stage.cd .namerow, .stage.cd .mirrorbox{ display:none; }
+  .stage.done .mirrorbox{ display:none; }
+  .mirror.pre{ filter:blur(13px) saturate(.28) brightness(.5); }
+  .stage.done .prog, .stage.done .info-row, .stage.done .stage-tip, .stage.done .namerow{ display:none; }
+  .stage.done .time{ display:none; }
+  .badge{
+    position:absolute; left:50%; bottom:10px; transform:translateX(-50%) scale(.92);
+    display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 18px; border-radius:16px;
+    background:linear-gradient(180deg,#2f3d6e,#222c52); color:#eaf1ff; border:1px solid #5f72ad;
+    box-shadow:0 10px 30px #0007; opacity:0; transition:opacity .25s, transform .25s;
+    min-width:72%; max-width:96%; text-align:center;
+  }
+  .badge.show{ opacity:1; transform:translateX(-50%) scale(1); }
+  .badge .b1{ font-size:clamp(24px,3.8vh,38px); font-weight:800; letter-spacing:2px; color:#ffe7a3; }
+  .badge .b2{ font-size:clamp(18px,2.6vh,26px); font-weight:700; color:#cfe0ff; font-variant-numeric:tabular-nums; }
+  .badge .b3{ font-size:14px; font-weight:600; color:#9fb4ff; line-height:1.4; }
+  .stage.done .badge{ position:static; opacity:1; transform:none; }
+  .flash{ animation:flash .5s ease; }
+  @keyframes flash{ 0%{box-shadow:0 0 0 0 #5ce08a00;} 30%{box-shadow:0 0 0 4px #5ce08a55;} 100%{box-shadow:0 0 0 0 #5ce08a00;} }
+
+  .namerow{ position:absolute; left:0; right:0; bottom:3px; display:flex; align-items:center; justify-content:center; gap:10px; pointer-events:auto; z-index:3; }
+  .namerow .name-slot{
+    font-size:clamp(15px,1.9vh,20px); padding:8px 20px; border-radius:14px;
+    border:1px dashed #ffd166; color:#ffd166; background:#1a2140d9;
+  }
+  .name-slot{
+    font-family:inherit; background:transparent; border:1px dashed #4d5b8f; color:#9fb4ff;
+    font-size:15px; font-weight:800; letter-spacing:1px; padding:3px 12px; border-radius:10px;
+    max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .name-slot.sel{ border:1px solid #5ce08a; background:#173627; color:#dcffe9; }
+  .namepop{
+    position:absolute; left:6px; right:6px; bottom:4px; height:62%; z-index:7; display:none;
+    flex-direction:column; padding:8px 8px 6px; border-radius:14px;
+    background:linear-gradient(180deg,#1f2747,#161b2f); border:1px solid #3f4d80;
+    box-shadow:0 14px 40px #000b;
+  }
+  .namepop.show{ display:flex; }
+  .namepop-head{ display:flex; align-items:center; justify-content:space-between; padding:0 2px 6px; }
+  .namepop-head span{ font-size:var(--np-head,16px); color:#b9c6f5; font-weight:800; letter-spacing:1px; }
+  .namepop-head .np-sub{ font-style:normal; font-size:calc(var(--np-btn,15px) * .84); color:#7c86ad; font-weight:600; margin-left:8px; letter-spacing:0; }
+  .namepop-head button{ font-size:var(--np-btn,14px); padding:4px 10px; border-radius:8px; }
+  .namepop-list{
+    flex:1; min-height:0; overflow-y:auto; display:grid; gap:var(--np-gap,6px); align-content:start;
+    grid-template-columns:repeat(auto-fill,minmax(var(--np-col,96px),1fr));
+    grid-auto-rows:var(--np-row,42px); touch-action:pan-y;
+  }
+  .namepop-list button{
+    font-size:var(--np-font,18px); font-weight:700; color:#eef3ff; letter-spacing:1px;
+    padding:0 4px; border-radius:9px; background:#2b3560; border:1px solid #46528a;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .namepop-list button.sel{ background:#173627; border-color:#5ce08a; color:#dcffe9; }
+  .namepop-list button.taken{ opacity:.3; }
+  .namepop-empty{ font-size:var(--np-btn,15px); color:#8790b8; padding:10px 4px; line-height:1.7; grid-column:1/-1; }
+  .namepop-pager{ flex:0 0 auto; display:flex; align-items:center; justify-content:center; gap:6px; padding-top:6px; }
+  .namepop-pager button{ font-size:var(--np-btn,15px); font-weight:700; padding:4px 10px; border-radius:9px; background:#242d4f; border:1px solid #46528a; color:#dbe4ff; }
+  .namepop-pager button:disabled{ opacity:.32; }
+  .namepop-pager span{ font-size:var(--np-btn,14px); color:#9fb4ff; font-weight:700; min-width:58px; text-align:center; }
+  .namepop-tip{
+    flex:0 0 auto; margin-top:5px; font-size:calc(var(--np-btn,15px) * .92);
+    color:#8790b8; line-height:1.5; text-align:center;
+  }
+  .rank-list{ display:flex; flex-direction:column; gap:6px; overflow-y:auto; min-height:0; flex:1 1 auto; touch-action:pan-y; }
+  .rank-head{
+    display:grid; grid-template-columns:46px 1fr 96px 66px 64px 146px 158px; align-items:center; gap:8px;
+    padding:2px 12px 4px; font-size:13px; color:#7d86ac; letter-spacing:1px;
+    border-bottom:1px solid #2a3358; margin-bottom:2px;
+  }
+  .rank-head div:nth-child(3), .rank-head div:nth-child(4), .rank-head div:nth-child(5){ text-align:center; }
+  .rank-head div:nth-child(6), .rank-head div:nth-child(7){ text-align:right; }
+  .rank-row{
+    display:grid; grid-template-columns:46px 1fr 96px 66px 64px 146px 158px; align-items:center; gap:8px;
+    padding:9px 12px; border-radius:12px; background:#1a2140; border:1px solid #2a3358; font-size:18px;
+  }
+  .rank-no{ font-size:19px; font-weight:800; color:#8b93b8; text-align:center; }
+  .rank-no.top0{ color:#ffd166; } .rank-no.top1{ color:#d8e2ff; } .rank-no.top2{ color:#ffb26b; }
+  .rank-name{ font-weight:800; color:#eaf1ff; overflow:hidden; white-space:nowrap; display:flex; align-items:center; gap:8px; }
+  .rank-name .nm{ overflow:hidden; text-overflow:ellipsis; }
+  .taunt{ flex:0 0 auto; font-size:14px; font-weight:700; padding:2px 8px; border-radius:8px; letter-spacing:.5px; }
+  .taunt.lose{ color:#ff9aa2; background:#ff6b6b1f; border:1px solid #ff6b6b55; }
+  .taunt.win{ color:#ffd166; background:#ffd16622; border:1px solid #ffd16666; }
+  .rank-time{ font-variant-numeric:tabular-nums; font-weight:800; color:#9fd8ff; text-align:right; }
+  .rank-class{ font-size:15px; color:#8b93b8; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank-clear{ font-size:15px; color:#8b93b8; text-align:center; }
+  .rank-runs{ font-size:15px; color:#8b93b8; text-align:center; font-variant-numeric:tabular-nums; }
+  .rank-date{ font-size:14px; color:#8b93b8; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .rank-empty{ padding:40px 10px; text-align:center; font-size:17px; color:#6f78a0; }
+  .rank-tabs{ display:flex; gap:10px; flex-wrap:wrap; }
+  .rank-tabs button{ font-size:15px; padding:7px 16px; border-radius:10px; }
+  .rank-tabs button.on{ background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border-color:#6ea8ff; }
+  .rank-tabs button.empty{ opacity:.45; border-style:dashed; }
+  .rank-pager{ display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; }
+  .rank-pager button{ min-width:44px; height:38px; padding:0 12px; font-size:15px; border-radius:10px; }
+  .rank-pager button.on{ background:linear-gradient(180deg,#3f7fe0,#2a5cb8); border-color:#6ea8ff; color:#fff; font-weight:800; }
+  .rank-pager button[disabled]{ opacity:.35; }
+  .rank-pager .dots{ color:#6f78a0; font-size:15px; padding:0 2px; }
+  .rank-pager .pinfo{ font-size:14px; color:#8b93b8; margin-right:4px; }
+
+  #boardLayer{ position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; background:rgba(6,8,18,.95); }
+  #boardLayer.show{ display:flex; }
+  .board-box{
+    display:flex; flex-direction:column; gap:12px; width:min(1060px,94vw); height:88vh;
+    padding:18px 22px 16px; border-radius:22px; background:linear-gradient(180deg,#1c2549,#141a30);
+    border:1px solid #3f4d80; box-shadow:0 26px 70px #000c;
+  }
+  .board-box h3{ margin:0; font-size:24px; letter-spacing:3px; color:#dfe8ff; }
+  .board-foot{ display:flex; align-items:center; gap:10px; }
+  .board-foot span{ flex:1; font-size:13px; color:#6f78a0; line-height:1.5; }
+
+  @media (max-width:1600px){
+    .title h1{ font-size:22px; }
+    #status{ font-size:13px; min-width:140px; }
+    .rank-row, .rank-head{ grid-template-columns:40px 1fr 80px 58px 52px 130px 138px; font-size:16px; }
+  }
+  @media (max-width:1200px){
+    #boards{ flex-wrap:wrap; }
+    .panel{ width:calc((100% - 12px) / 2); height:auto; }
+    .rank-row, .rank-head{ grid-template-columns:32px 1fr 70px 50px 46px 110px 118px; font-size:14px; }
+  }
+
+  /* ---------- 玩法演示 ---------- */
+  #demo{
+    position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+    background:rgba(6,8,18,.94);
+  }
+  #demo.show{display:flex;}
+  .demo-box{
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+    padding:16px 28px 18px; border-radius:24px;
+    background:linear-gradient(180deg,#1c2549,#141a30); border:1px solid #3f4d80;
+    box-shadow:0 26px 70px #000c;
+  }
+  .demo-title{font-size:25px; font-weight:800; letter-spacing:4px; color:#dfe8ff;}
+  #demoSvg{
+    width:min(52vh,470px); height:min(52vh,470px); display:block; border-radius:16px;
+    background:#0f1428; box-shadow:0 10px 34px #0008, inset 0 0 0 1px #2a3358;
+  }
+  .demo-tip{
+    font-size:23px; font-weight:700; color:#ffd166; letter-spacing:1px;
+    height:32px; line-height:32px; white-space:nowrap;
+  }
+  .demo-foot{display:flex; align-items:center; gap:14px;}
+  .demo-foot button{font-size:19px; padding:12px 24px;}
+
+/* ---------- 盘迹盘面 ---------- */
+/* ---------- 盘迹盘面 ---------- */
+.graph .cl{ fill:#1b2440; stroke:#2c3a63; stroke-width:0.07px; }
+.graph .cl.wall{ fill:#5c1b2b; stroke:#ff5a70; stroke-width:0.07px; }
+.graph .cl.portal{ fill:#552584; stroke:#c79dff; stroke-width:0.07px; }
+.graph .cl.start{ fill:#9c730f; stroke:#ffe08a; stroke-width:0.12px; }
+.graph .cl.end{ fill:#1e6e46; stroke:#8df0a8; stroke-width:0.12px; }
+.graph .cl.used{ fill:#235a68; stroke:#63d6f0; stroke-width:0.07px; }
+.graph .cl.start.used{ fill:#b8860b; stroke:#ffe08a; stroke-width:0.12px; }
+.graph .cl.pre{ stroke:#ffe27a; stroke-width:0.18px; }
+.graph .cl.premate{ stroke:#ffe27a; stroke-width:0.18px; stroke-dasharray:0.2px 0.12px; }
+.graph .cl.mate{ stroke:#e6ccff; stroke-width:0.14px; stroke-dasharray:0.18px 0.1px; }
+.graph g.tplines line{ stroke:#e2ccff; stroke-width:0.11px; opacity:0.8; stroke-dasharray:0.24px 0.16px; }
+.graph .cl.used.portal{ fill:#4b3a8e; stroke:#c3a8ff; stroke-width:0.07px; }
+.graph .cl.now{ stroke:#ffffff; stroke-width:0.16px; filter:drop-shadow(0 0 0.5px #ffffffcc); }
+.graph .cl.opt{ stroke:#7be495; stroke-width:0.1px; stroke-dasharray:0.18px 0.14px; }
+.graph .cl.bad{ fill:#a8202f; stroke:#ffffff; stroke-width:0.1px; }
+.graph .cl.jump{ filter:drop-shadow(0 0 0.8px #c98bff); }
+.graph text.tg{ font-family:inherit; font-weight:800; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+.graph text.tg.start{ font-size:0.42px; fill:#fff4cf; }
+.graph text.tg.end{ font-size:0.42px; fill:#d6ffe2; }
+.graph text.tg.portal{ font-size:0.36px; fill:#e2ccff; }
+.graph text.tg.tpno{ font-size:0.56px; fill:#ecd9ff; }
+.graph.pre .cl{ }
+</style>
+</head>
+<body>
+<button id="btnHall" style="position:fixed;left:16px;bottom:16px;z-index:45;font-size:15px;font-weight:800;letter-spacing:1px;padding:10px 18px;border-radius:12px;color:#cfe0ff;background:linear-gradient(180deg,#2b3358,#1d2340);border:1px solid #4b5f96;box-shadow:0 8px 22px #0009;cursor:pointer" onclick="var c=(new URLSearchParams(location.search)).get('c');location.href='index.html'+(c?'?c='+encodeURIComponent(c):'')">← 回游戏厅</button>
+<div id="app">
+  <header>
+    <button id="btnFull" class="ghost">全屏</button>
+    <button id="btnDemo" class="ghost">演示</button>
+    <button id="btnNext" class="ghost">换一盘</button>
+    <button id="btnRank" class="ghost">排行榜</button>
+    <div class="title"><h1>盘迹 <small>8 关 · 走满全盘，一格不落，绿格收尾<span id="classTag"></span></small></h1></div>
+    <div class="ctrl"><span id="status">先选姓名，再点格子上的「点击准备」</span></div>
+  </header>
+  <main id="boards"></main>
+</div>
+
+
+<div id="demo">
+  <div class="demo-box">
+    <div class="demo-title">玩法演示</div>
+    <svg id="demoSvg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="demo-legend">
+      <span><i class="lg-s"></i>起点</span>
+      <span><i class="lg-u"></i>已走过</span>
+      <span><i class="lg-w"></i>障碍</span>
+      <span><i class="lg-t"></i>传送（同号成对）</span>
+      <span><i class="lg-e"></i>终点</span>
+    </div>
+    <div class="demo-tip" id="demoTip">按住黄格拖过去，一格一格点亮</div>
+    <div class="demo-foot">
+      <button id="demoReplay" class="ghost">重播</button>
+      <button id="demoClose" class="primary">知道了，开始玩</button>
+    </div>
+  </div>
+</div>
+
+<div id="boardLayer">
+  <div class="board-box">
+    <h3>排行榜 · 全部名次</h3>
+    <div class="rank-tabs" id="rankTabs">
+      <button data-tab="all" class="on">全部班级</button>
+    </div>
+    <div class="rank-head">
+      <div>名次</div><div>姓名</div><div>班级</div><div>通关关数</div><div>通关次数</div><div>最好成绩</div><div>通关日期</div>
+    </div>
+    <div class="rank-list" id="rankList"></div>
+    <div class="rank-pager" id="rankPager"></div>
+    <div class="board-foot">
+      <span id="rankNote"></span>
+      <button id="rankRefresh" class="ghost">刷新</button>
+      <button id="rankClose" class="primary">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ======================= 关卡配置 =======================
+// 前 4 关随机生成（保证有解：连通 + 奇点 0 或 2 个），后 2 关是固定的难图（同一 seed，每次一样）
+const LEVELS = [
+  { w:6, h:5, jag:2, tp:2, tip:'不规则盘面 · 缺角的地方是空的，别当墙' },
+  { w:5, h:6, jag:2, tp:2, tip:'竖起来的一张盘 · 两对紫色传送格' },
+  { w:7, h:4, jag:2, tp:2, tip:'扁长盘 · 红格是障碍，踩不得' },
+  { w:4, h:7, jag:2, tp:2, tip:'竖长盘 · 从边角入手更好走' },
+  { w:6, h:5, jag:3, tp:2, tip:'缺口更多 · 先看清整张图再落手' },
+  { w:5, h:6, jag:3, tp:2, tip:'缺角盘 · 传送也算走过一步' },
+  { w:7, h:5, jag:2, tp:3, tip:'三对传送门 · 落点要提前算好' },
+  { w:5, h:7, jag:2, tp:3, tip:'最终关 · 三对传送，绿格留给最后' }
+];
+const ROUNDS = LEVELS;              // 榜单等旧逻辑沿用这个名字
+const PLAYER_NAMES = ['玩家 1', '玩家 2', '玩家 3', '玩家 4'];
+// 学年：九月新学期改这里一个字符串即可
+const SEASON = '2026-2027';
+const CLASS_CODE = (new URLSearchParams(location.search).get('c') || '').trim();
+// 本局几人：1~4，由大厅机台按钮传的 n 决定（不传就是四人）
+const PLAYER_N = Math.max(1, Math.min(4, Number(new URLSearchParams(location.search).get('n')) || 4));
+
+const app = {
+  started: false, t0: 0, raf: 0,
+  phase: 'ready',
+  cdTimer: 0,
+  sessionId: '',
+  players: [],
+};
+
+const boardsEl = document.getElementById('boards');
+const statusEl = document.getElementById('status');
+const btnFull = document.getElementById('btnFull');
+const btnNext = document.getElementById('btnNext');
+
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const TEACHER_NAME = '赵老师';
+const TAUNT_ROUND = (() => {
+  try {
+    const k = 'jz_taunt_round';
+    const n = (Number(sessionStorage.getItem(k)) || 0) + 1;
+    sessionStorage.setItem(k, n);
+    return n;
+  } catch (e) { return Math.floor(Date.now() / 1000); }
+})();
+const TAUNT_LOSE = [
+  '别得意，我会把我失去的夺回来！',
+  '我还没热身，等着瞧吧！',
+  '什么！居然有人超过我？！',
+  '我还没有发挥全部实力~'
+];
+const TAUNT_WIN = ['还是老师稳', '第一名，无可争议', '同学们，学着点', '宝刀未老', '这榜我先霸着', '同学们，努努力呀'];
+function teacherTag(name, rank) {
+  if (String(name || '').trim() !== TEACHER_NAME) return '';
+  const list = rank === 1 ? TAUNT_WIN : TAUNT_LOSE;
+  const text = list[(TAUNT_ROUND + rank) % list.length];
+  return '<span class="taunt ' + (rank === 1 ? 'win' : 'lose') + '">' + text + '</span>';
+}
+function fmt(ms) {
+  const t = Math.max(0, ms) / 1000;
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return String(m).padStart(2, '0') + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+function fmtPrecise(ms) {
+  const t = Math.max(0, Math.round(ms));
+  const m = Math.floor(t / 60000);
+  const s = Math.floor((t % 60000) / 1000);
+  const q = t % 1000;
+  return m + '分' + s + '秒' + String(q).padStart(3, '0') + '毫秒';
+}
+function dateFull(s) {
+  const d = new Date(s);
+  if (isNaN(d)) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+// ======================= 出题：不规则盘面 + 走遍全盘的路径 =======================
+// 思路：先用矩形底板，随机切掉几个"黑白成对"的角/边格，做成不规则的盘面轮廓；
+// 再在这个形状上找一条走遍所有格子的路线（保证有解）；最后用传送门把中间一段"跳过去"，那段变成红障碍。
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+const N4 = [[0, -1], [-1, 0], [0, 1], [1, 0]];
+const idxOf = (W, x, y) => y * W + x;
+const manh = (W, a, b) => Math.abs((a % W) - (b % W)) + Math.abs(Math.floor(a / W) - Math.floor(b / W));
+const gridColor = (W, k) => ((k % W) + Math.floor(k / W)) % 2;
+
+function nbrs(W, H, k) {
+  const i = k % W, j = Math.floor(k / W), out = [];
+  if (i > 0) out.push(k - 1);
+  if (i < W - 1) out.push(k + 1);
+  if (j > 0) out.push(k - W);
+  if (j < H - 1) out.push(k + W);
+  return out;
+}
+
+// 切角：每个角挖一小片，一黑一白成对地挖，保证黑白格数平衡（这是走遍全盘的必要条件）
+function notchMask(W, H, rng, jag) {
+  const mask = new Set();
+  for (let k = 0; k < W * H; k++) mask.add(k);
+  const corners = [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1]];
+  let use = corners.filter(() => rng() < 0.55);
+  if (!use.length) use = [corners[Math.floor(rng() * 4)]];
+  const nUse = Math.min(2, use.length);
+  for (let c = 0; c < nUse; c++) {
+    const cx = use[c][0], cy = use[c][1];
+    const dx = cx === 0 ? 1 : -1, dy = cy === 0 ? 1 : -1;
+    const kill = kk => { if (kk >= 0 && kk < W * H && mask.has(kk)) { mask.delete(kk); return true; } return false; };
+    kill(cy * W + cx);
+    const extra = [(cy + dy) * W + cx, cy * W + cx + dx];
+    const pick = extra[Math.floor(rng() * 2)];
+    let cutOne = kill(pick);
+    if (!cutOne) cutOne = kill(extra[1 - (pick === extra[0] ? 0 : 1)]);
+    // 再随机往斜角多切一格（仍保持黑白配对：斜角格与角格同色）
+    if (cutOne && rng() < 0.5) kill((cy + dy) * W + cx + dx);
+  }
+  return mask;
+}
+
+// 形状体检：没有孤立格、奇点不超过 2、黑白格数平衡
+function shapeOk(W, H, mask) {
+  let black = 0, white = 0, deg1 = 0;
+  for (const k of mask) {
+    if (gridColor(W, k)) black++; else white++;
+    let d = 0;
+    for (const n of nbrs(W, H, k)) if (mask.has(n)) d++;
+    if (d === 0) return false;
+    if (d === 1) deg1++;
+  }
+  if (Math.abs(black - white) > 1) return false;
+  if (deg1 > 2) return false;
+  return true;
+}
+
+// 在任意形状上找走遍所有格的路线（Warnsdorff 优先走"邻居最少"的格 + 孤格剪枝）
+function hamMask(W, H, mask, rng, s0, budget) {
+  const N = mask.size, used = new Set(), path = [];
+  let steps = 0;
+  function dfs(k) {
+    if (steps++ > budget) return false;
+    used.add(k); path.push(k);
+    if (path.length === N) return true;
+    let dead = false;
+    for (const u of mask) {          // 任何还没走的格，必须至少有一个"下一步能进"的邻居
+      if (used.has(u)) continue;
+      let open = 0;
+      for (const n of nbrs(W, H, u)) {
+        if (!used.has(n)) open++;
+        else if (n === k) open++;    // 当前格自己也算一个入口，否则最后一格会被误判成孤格
+      }
+      if (open === 0) { dead = true; break; }
+    }
+    if (dead) { used.delete(k); path.pop(); return false; }
+    const cand = nbrs(W, H, k).filter(n => mask.has(n) && !used.has(n));
+    const scored = cand.map(n => {
+      let d = 0;
+      for (const m of nbrs(W, H, n)) { if (!used.has(m)) d++; else if (m === k) d++; }
+      return { n, d: d + rng() * 0.5 };
+    }).sort((a, b) => a.d - b.d);
+    for (const it of scored) if (dfs(it.n)) return true;
+    used.delete(k); path.pop();
+    return false;
+  }
+  if (!mask.has(s0)) return null;
+  return dfs(s0) ? path.slice() : null;
+}
+
+function makePuzzle(cfg, rng) {
+  const W = cfg.w, H = cfg.h;
+  let fallback = null;
+  for (let attempt = 0; attempt < 28; attempt++) {
+    const mask = notchMask(W, H, rng, cfg.jag || 2);
+    const N = mask.size;
+    if (N < 22) continue;
+    if (!shapeOk(W, H, mask)) continue;
+
+    const d1 = [...mask].filter(k => {
+      let d = 0;
+      for (const n of nbrs(W, H, k)) if (mask.has(n)) d++;
+      return d === 1;
+    });
+    const starts = d1.length ? d1 : [...mask];
+    let path = null;
+    for (let t = 0; t < Math.min(5, starts.length) && !path; t++) {
+      path = hamMask(W, H, mask, rng, starts[Math.floor(rng() * starts.length)], 120000);
+    }
+    if (!path || path.length !== N) continue;
+
+    const walls = new Set(), tpMap = new Map();
+    const segs = [[0, N - 1]];
+    for (let t = 0; t < (cfg.tp || 0); t++) {
+      let pick = -1;
+      for (let k = 0; k < segs.length; k++) if (segs[k][1] - segs[k][0] >= 9) { pick = k; break; }
+      if (pick < 0) break;
+      const sa = segs[pick][0], sb = segs[pick][1];
+      let ok = false;
+      for (let tryN = 0; tryN < 30 && !ok; tryN++) {
+        const i = sa + 1 + Math.floor(rng() * Math.max(1, sb - sa - 6));
+        const j = i + 3;
+        if (j >= sb) continue;
+        if (manh(W, path[i], path[j]) <= 1) continue;
+        for (let k = i + 1; k < j; k++) walls.add(path[k]);
+        tpMap.set(path[i], path[j]); tpMap.set(path[j], path[i]);
+        segs.splice(pick, 1, [sa, i], [j, sb]);
+        ok = true;
+      }
+      if (!ok) break;
+    }
+
+    const start = path[0], end = path[N - 1];
+    if (walls.has(start) || walls.has(end)) continue;
+    if (tpMap.has(start) || tpMap.has(end)) continue;
+    const walkable = N - walls.size;
+    if (walkable < 21 || walkable > 24) continue;   // 每关可踩格数锁在 21~24，八关难度基本一致
+
+    const sol = [];
+    segs.forEach(seg => { for (let k = seg[0]; k <= seg[1]; k++) sol.push(path[k]); });
+
+    const outside = [];
+    for (let k = 0; k < W * H; k++) if (!mask.has(k)) outside.push(k);
+
+    const out = {
+      W, H,
+      mask: new Set(mask),
+      outside,
+      outSet: new Set(outside),
+      walls: [...walls],
+      wallSet: new Set([...walls, ...outside]),   // 轮廓外的格按"不可踩"处理
+      tp: tpMap,
+      start, end,
+      walkable,
+      solution: sol,
+    };
+    if (manh(W, start, end) < 3) { if (!fallback) fallback = out; continue; }
+    return out;
+  }
+  return fallback;
+}
+
+// ======================= 面板 =======================
+function makePlayer(i) {
+  const panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.innerHTML = `
+    <div class="boardwrap">
+      <div class="stage">
+        <div class="prog">${LEVELS.map((_, k) => `<div class="seg"><span>${k + 1}</span></div>`).join('')}</div>
+        <div class="mirrorbox"><svg class="mirror" preserveAspectRatio="xMidYMid meet"></svg></div>
+        <div class="info-row">
+          <div class="round-label">第 1/${LEVELS.length} 关</div>
+          <div class="left-nums">剩 <b>5</b> 格</div>
+        </div>
+        <div class="time">00:00.0</div>
+        <div class="stage-tip">按住「起」别松手 · 沿相邻格一路拖过去</div>
+        <div class="badge"></div>
+        <div class="namerow">
+          <button class="pname name-slot">＋ 选姓名</button>
+          <button class="mini-reset off">重来本关</button>
+        </div>
+      </div>
+      <div class="count"></div>
+      <div class="graphwrap"><svg class="graph" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div class="cover"><button class="ready-btn">点击准备</button></div>
+      <div class="namepop">
+        <div class="namepop-head"><span>点自己的名字<i class="np-sub">名单由老师维护</i></span><button class="ghost namepop-x">关闭</button></div>
+        <div class="namepop-list"></div>
+        <div class="namepop-pager">
+          <button class="pg-prev">上一页</button>
+          <span class="pg-info">第 1 / 1 页</span>
+          <button class="pg-next">下一页</button>
+        </div>
+      </div>
+    </div>`;
+  boardsEl.appendChild(panel);
+
+  const p = {
+    i, panel,
+    stage: panel.querySelector('.stage'),
+    svg: panel.querySelector('.graph'),
+    mirror: panel.querySelector('.mirror'),
+    mirrorBox: panel.querySelector('.mirrorbox'),
+    cover: panel.querySelector('.cover'),
+    readyBtn: panel.querySelector('.ready-btn'),
+    countEl: panel.querySelector('.count'),
+    segs: [...panel.querySelectorAll('.seg')],
+    timeEl: panel.querySelector('.time'),
+    roundEl: panel.querySelector('.round-label'),
+    leftEl: panel.querySelector('.left-nums'),
+    resetBtn: panel.querySelector('.mini-reset'),
+    tipEl: panel.querySelector('.stage-tip'),
+    badge: panel.querySelector('.badge'),
+    nameSlot: panel.querySelector('.name-slot'),
+    namePop: panel.querySelector('.namepop'),
+    namePage: 0,
+    pageSize: 20,
+    playerName: '',
+    size: 300,
+    side: 300,
+    round: 0,
+    cards: null, used: new Set(), pos: -1,
+    hist: [], confirmCell: -1, dragPid: null,
+    cellEls: [], lockTip: false,
+    locked: false,
+    dead: 0,
+    laps: [],
+    ready: false,
+    finished: false, finishTime: 0, rank: 0,
+  };
+
+  p.nameSlot.addEventListener('click', () => {
+    if (app.phase !== 'ready') return;
+    openNamePop(p);
+  });
+  p.namePop.querySelector('.namepop-x').addEventListener('click', () => closeNamePop(p));
+  p.namePop.querySelector('.pg-prev').addEventListener('click', () => turnNamePage(p, -1));
+  p.namePop.querySelector('.pg-next').addEventListener('click', () => turnNamePage(p, 1));
+  p.readyBtn.addEventListener('click', () => setReady(p));
+
+  // 走位交互：按住起点拖动，沿相邻格一路点亮（回拖可退一步）
+  p.svg.addEventListener('pointerdown', e => {
+    if (app.phase !== 'play' || p.finished || p.locked || !p.cards) return;
+    e.preventDefault();
+    const k = cellAt(p, e.clientX, e.clientY);
+    if (k < 0) {
+      if (p.confirmCell >= 0) { p.confirmCell = -1; paintGrid(p); }
+      return;
+    }
+    p.dragPid = e.pointerId;
+    try { p.svg.setPointerCapture(e.pointerId); } catch (_) {}
+    firstTouch(p, k, true);
+  }, { passive: false });
+
+  p.svg.addEventListener('pointermove', e => {
+    if (p.dragPid !== e.pointerId) return;
+    if (app.phase !== 'play' || p.finished || p.locked) return;
+    const k = cellAt(p, e.clientX, e.clientY);
+    if (k >= 0) { e.preventDefault(); dragStep(p, k); }
+  }, { passive: false });
+
+  const endDrag = e => { if (p.dragPid === e.pointerId) p.dragPid = null; };
+  p.svg.addEventListener('pointerup', endDrag);
+  p.svg.addEventListener('pointercancel', endDrag);
+
+  p.resetBtn.addEventListener('click', () => resetStart(p));
+
+  new ResizeObserver(() => fitBoard(p)).observe(panel.querySelector('.boardwrap'));
+  app.players.push(p);
+  return p;
+}
+
+function fitBoard(p) {
+  const wrap = p.panel.querySelector('.boardwrap');
+  const c = p.cards;
+  const w = wrap.clientWidth, wh = wrap.clientHeight;
+  const ratio = c ? (c.H / c.W) : 1;
+
+  // 下方棋盘区固定成正方形：边长只跟面板走，跟关卡形状无关，上方同步区不会因为换关而抖
+  const S = Math.max(180, Math.min(w - 8, wh - 430));
+  const boardW = Math.round(ratio <= 1 ? S : S / ratio);
+  const boardH = Math.round(boardW * ratio);
+  const stageH = Math.max(430, wh - S - 4);
+  p.stage.style.height = stageH + 'px';
+
+  const gw = p.panel.querySelector('.graphwrap');
+  if (gw) {
+    gw.style.width = S + 'px';
+    gw.style.height = S + 'px';
+  }
+
+  // 上方镜像：正方形占位（同色连线 0.75 倍那一档），内部按盘面比例自适应，位置不跳
+  if (c && p.mirror) {
+    const Hm = Math.max(150, Math.round(S * 0.75));
+    if (p.mirrorBox) p.mirrorBox.style.height = Hm + 'px';
+    const mw = Math.round(Math.min(Hm, Hm / ratio));       // 高度顶满、宽度按比例
+    p.mirror.style.width = mw + 'px';
+    p.mirror.style.height = Math.round(mw * ratio) + 'px';
+  }
+
+  p.side = boardW;
+  p.svg.style.width = boardW + 'px';
+  p.svg.style.height = boardH + 'px';
+  p.cover.style.width = boardW + 'px';
+  p.cover.style.height = boardH + 'px';
+  p.namePop.style.left = Math.max(4, Math.round((w - S) / 2)) + 'px';
+  p.namePop.style.right = Math.max(4, Math.round((w - S) / 2)) + 'px';
+  p.timeEl.style.fontSize = Math.round(Math.min(62, Math.max(24, S / 8))) + 'px';
+}
+
+function deCollide(pts, edges, minGap) {
+  minGap = minGap || 7.6;
+  const clamp = v => Math.max(9, Math.min(91, v));
+  const farFromAll = (k, x, y) => pts.every((q, m) => m === k || Math.hypot(q.x - x, q.y - y) > 13);
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (let k = 0; k < pts.length; k++) {
+      for (let e = 0; e < edges.length; e++) {
+        const [i, j] = edges[e];
+        if (k === i || k === j) continue;
+        const A = pts[i], B = pts[j], K = pts[k];
+        const dx = B.x - A.x, dy = B.y - A.y;
+        const L2 = dx * dx + dy * dy;
+        if (L2 < 4) continue;
+        const t = ((K.x - A.x) * dx + (K.y - A.y) * dy) / L2;
+        if (t < 0.14 || t > 0.86) continue;       // 只处理落在边中段附近的点
+        const px = A.x + dx * t, py = A.y + dy * t;
+        const d = Math.hypot(K.x - px, K.y - py);
+        if (d >= minGap) continue;
+        const len = Math.sqrt(L2);
+        const nx = -dy / len, ny = dx / len;
+        const sgn = ((K.x - px) * nx + (K.y - py) * ny) >= 0 ? 1 : -1;
+        const need = minGap + 1 - d;
+        let done = false;
+        for (const dir of [sgn, -sgn]) {
+          const tx = clamp(K.x + nx * need * dir), ty = clamp(K.y + ny * need * dir);
+          if (farFromAll(k, tx, ty)) { K.x = tx; K.y = ty; done = true; moved = true; break; }
+        }
+        if (!done) { K.x = clamp(K.x + nx * need * sgn); K.y = clamp(K.y + ny * need * sgn); moved = true; }
+      }
+    }
+    if (!moved) break;
+  }
+  return pts;
+}
+
+// 一张图里"点贴在别人的线中段"的最小距离（越小越容易看错）
+function worstCollide(pts, edges) {
+  let minD = 999;
+  for (const [i, j] of edges) {
+    const A = pts[i], B = pts[j];
+    const dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy;
+    if (L2 < 4) continue;
+    for (let k = 0; k < pts.length; k++) {
+      if (k === i || k === j) continue;
+      const t = ((pts[k].x - A.x) * dx + (pts[k].y - A.y) * dy) / L2;
+      if (t < 0.14 || t > 0.86) continue;
+      const d = Math.hypot(pts[k].x - (A.x + dx * t), pts[k].y - (A.y + dy * t));
+      if (d < minD) minD = d;
+    }
+  }
+  return minD;
+}
+
+// 生成一张图（每关一张，四人共用同一张，比赛才公平）
+function makeGraph(cfg, rng) {
+  const r = rng || Math.random;
+  for (let i = 0; i < 30; i++) {
+    const pz = makePuzzle(cfg, r);
+    if (pz) return pz;
+  }
+  for (let i = 0; i < 30; i++) {
+    const pz = makePuzzle({ w: 6, h: 4, tp: 0 }, r);
+    if (pz) return pz;
+  }
+  return null;
+}
+function genLevelSet() {
+  return LEVELS.map(cfg => makeGraph(cfg, Math.random));
+}
+function cloneLevel(g) {
+  return {
+    W: g.W, H: g.H,
+    mask: new Set(g.mask), outside: g.outside.slice(), outSet: new Set(g.outside),
+    walls: g.walls.slice(), wallSet: new Set(g.wallSet),
+    tp: new Map(g.tp), start: g.start, end: g.end, walkable: g.walkable,
+    solution: g.solution.slice(),
+  };
+}
+
+function buildLevel(p) {
+  const src = (app.phase === 'play' && app.levels && app.levels[p.round]) ? app.levels[p.round] : null;
+  const g = src ? cloneLevel(src) : makeGraph(LEVELS[p.round], Math.random);
+  p.cards = g;
+  p.used = new Set();
+  p.pos = -1;
+  p.hist = []; p.confirmCell = -1;
+  p.dragPid = null;
+  p.locked = false;
+  renderGrid(p);
+  updateLeft(p);
+}
+
+function neighbors(W, H, k) {
+  const i = k % W, j = Math.floor(k / W), out = [];
+  if (i > 0) out.push(k - 1);
+  if (i < W - 1) out.push(k + 1);
+  if (j > 0) out.push(k - W);
+  if (j < H - 1) out.push(k + W);
+  return out;
+}
+
+function renderGrid(p) {
+  const c = p.cards, W = c.W, H = c.H;
+  const cellMap = new Array(W * H);
+  const rects = [];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = j * W + i;
+    if (c.outSet && c.outSet.has(k)) continue;         // 轮廓外的格不画出来
+    rects.push('<rect class="cl" data-i="' + k + '" x="' + (i + 0.02) + '" y="' + (j + 0.02) + '" width="0.96" height="0.96" rx="0.055"/>');
+  }
+  const tags = [];
+  const tag = (k, t, cls) => {
+    const i = k % W, j = Math.floor(k / W);
+    tags.push('<text class="tg ' + cls + '" x="' + (i + 0.5) + '" y="' + (j + 0.5) + '">' + t + '</text>');
+  };
+  if (c.start != null) tag(c.start, '起', 'start');
+  if (c.end != null) tag(c.end, '终', 'end');
+  const pid = new Map(), seenP = new Set(); let pn = 0;
+  c.tp.forEach((v, k) => {
+    if (seenP.has(k)) return;
+    seenP.add(k); seenP.add(v); pn++;
+    pid.set(k, pn); pid.set(v, pn);
+  });
+  p.pairIds = pid;
+  pid.forEach((n, k) => { tag(k, String(n), 'portal tpno'); });
+  p.svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  p.svg.innerHTML = '<g class="cells">' + rects.join('') + '</g><g class="tplines"></g><g class="tags">' + tags.join('') + '</g>';
+  p.svg.querySelectorAll('rect.cl').forEach(el => { cellMap[Number(el.dataset.i)] = el; });
+  p.cellEls = cellMap;
+
+  // 上方同步小图：同一张盘面的缩略版，随走格实时变色
+  const mEls = new Array(W * H);
+  if (p.mirror) {
+    const mrects = [];
+    for (let k = 0; k < W * H; k++) {
+      if (c.outSet && c.outSet.has(k)) continue;
+      const i = k % W, j = Math.floor(k / W);
+      mrects.push('<rect class="m" data-mi="' + k + '" x="' + i + '" y="' + j + '" width="1" height="1"/>');
+    }
+    p.mirror.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    p.mirror.innerHTML = mrects.join('');
+    p.mirror.querySelectorAll('rect.m').forEach(el => { mEls[Number(el.dataset.mi)] = el; });
+    p.mirrorEls = mEls;
+  }
+  paintGrid(p);
+  fitBoard(p);
+}
+
+function paintGrid(p) {
+  if (!p.cards || !p.cellEls) return;
+  const c = p.cards;
+  const opt = new Set();
+  if (p.pos >= 0) {
+    nextMoves(p).forEach(k => { if (k !== c.end) opt.add(k); });
+  }
+  p.cellEls.forEach((el, k) => {
+    const cls = ['cl'];
+    if (c.wallSet.has(k)) cls.push('wall');
+    else if (c.tp.has(k)) cls.push('portal');
+    if (k === c.start) cls.push('start');
+    if (k === c.end) cls.push('end');
+    if (p.used.has(k)) cls.push('used');
+    if (k === p.pos) cls.push('now');
+    else if (opt.has(k)) cls.push('opt');
+    el.setAttribute('class', cls.join(' '));
+  });
+  if (p.mirrorEls) {
+    p.mirrorEls.forEach((mEl, k) => {
+      if (!mEl) return;
+      const cls = ['m'];
+      if (c.wallSet.has(k)) cls.push('wall');
+      else if (c.tp.has(k)) cls.push('portal');
+      if (k === c.start) cls.push('start');
+      if (k === c.end) cls.push('end');
+      if (p.used.has(k)) cls.push('used');
+      if (opt.has(k)) cls.push('opt');
+      if (k === p.pos) cls.push('now');
+      mEl.setAttribute('class', cls.join(' '));
+    });
+  }
+  const gl = p.svg.querySelector('g.tplines');
+  if (gl) {
+    const seg = [];
+    opt.forEach(k => {
+      const t = c.tp.get(k);
+      if (t == null || p.used.has(t)) return;
+      const x1 = (k % c.W) + 0.5, y1 = Math.floor(k / c.W) + 0.5;
+      const x2 = (t % c.W) + 0.5, y2 = Math.floor(t / c.W) + 0.5;
+      seg.push('<line x1="' + x1.toFixed(2) + '" y1="' + y1.toFixed(2) + '" x2="' + x2.toFixed(2) + '" y2="' + y2.toFixed(2) + '"/>');
+      const mateEl = p.cellEls[t];
+      if (mateEl) mateEl.classList.add('mate');
+    });
+    gl.innerHTML = seg.join('');
+  }
+  if (p.confirmCell >= 0) {
+    const kk = p.confirmCell, mt = c.tp.get(kk);
+    if (p.cellEls[kk]) p.cellEls[kk].classList.add('pre');
+    if (mt != null && p.cellEls[mt] && !p.used.has(mt)) p.cellEls[mt].classList.add('premate');
+  }
+  if (p.resetBtn) {
+    p.resetBtn.classList.toggle('off', p.used.size === 0);
+    p.resetBtn.style.visibility = (app.phase === 'play' && !p.finished) ? 'visible' : 'hidden';
+  }
+}
+
+function updateLeft(p) {
+  if (!p.cards) return;
+  const left = p.cards.walkable - p.used.size;
+  p.leftEl.innerHTML = left > 0 ? '剩 <b>' + left + '</b> 格' : '<b>走满了</b>';
+  p.leftEl.classList.toggle('zero', left === 0);
+}
+
+function say(p, text, hot) {
+  p.tipEl.textContent = text;
+  p.tipEl.classList.toggle('hot', !!hot);
+}
+
+function flashCell(p, k, cls) {
+  const el = p.cellEls[k];
+  if (!el) return;
+  const c2 = cls || 'bad';
+  el.classList.add(c2);
+  setTimeout(() => { const cur = p.cellEls[k]; if (cur) cur.classList.remove(c2); }, 380);
+}
+
+function cellAt(p, cx, cy) {
+  const c = p.cards;
+  if (!c) return -1;
+  const r = p.svg.getBoundingClientRect();
+  if (!r.width || !r.height) return -1;
+  const x = (cx - r.left) / r.width * c.W;
+  const y = (cy - r.top) / r.height * c.H;
+  const i = Math.floor(x), j = Math.floor(y);
+  if (i < 0 || j < 0 || i >= c.W || j >= c.H) return -1;
+  const k = j * c.W + i;
+  if (c.outSet && c.outSet.has(k)) return -1;
+  return k;
+}
+
+function nextMoves(p) {
+  const c = p.cards;
+  if (!c || p.pos < 0) return [];
+  return neighbors(c.W, c.H, p.pos).filter(k =>
+    !p.used.has(k) && !c.wallSet.has(k) && !(k === c.end && p.used.size < c.walkable - 1));
+}
+
+function tapAt(p, cx, cy, loud) {
+  const k = cellAt(p, cx, cy);
+  if (k >= 0) { tapCell(p, k, loud); return; }
+  if (p.confirmCell >= 0) { p.confirmCell = -1; paintGrid(p); say(p, '点空了 · 紫格预演已取消'); }
+}
+
+function walkTo(p, k, mode, loud) {
+  const c = p.cards;
+  if (!c || p.pos < 0) return false;
+  if (c.wallSet.has(k)) { if (loud) { flashCell(p, k, 'bad'); say(p, '红格是障碍 · 踩进去就出局', true); } return false; }
+  if (p.used.has(k)) { if (loud) { flashCell(p, k, 'bad'); say(p, '这格已经点亮了 · 换一格', true); } return false; }
+  if (k === c.end && p.used.size < c.walkable - 1) { if (loud) { flashCell(p, k, 'bad'); say(p, '绿格要留到最后 · 先把其他格走满', true); } return false; }
+  if (!neighbors(c.W, c.H, p.pos).includes(k)) { if (loud) { flashCell(p, k, 'bad'); say(p, '只能走到相邻的格子', true); } return false; }
+
+  // 紫格：点一下先预演，再点一次才传送；拖着经过就直接传
+  if (c.tp.has(k) && mode === 'tap' && p.confirmCell !== k) {
+    p.confirmCell = k;
+    paintGrid(p);
+    say(p, '紫 ' + (p.pairIds ? p.pairIds.get(k) : '') + '：再点一次就跳过去 · 点别的格换方向', true);
+    return false;
+  }
+
+  p.confirmCell = -1;
+  p.hist.push({ pos: p.pos, used: [...p.used] });
+  p.used.add(k);
+  p.pos = k;
+  const jumpTo = c.tp.get(k);
+  if (jumpTo != null && !p.used.has(jumpTo)) {
+    p.used.add(jumpTo);
+    p.pos = jumpTo;
+    flashCell(p, jumpTo, 'jump');
+    say(p, '传送 ' + (p.pairIds ? p.pairIds.get(k) : '') + ' → 跳到同号那颗');
+  }
+  paintGrid(p);
+  updateLeft(p);
+
+  const left = c.walkable - p.used.size;
+  if (left === 0) {
+    if (p.pos === c.end) { say(p, '全盘点亮 · 收尾成功'); nextRound(p); }
+    else deadEnd(p);
+    return true;
+  }
+  if (!nextMoves(p).length) deadEnd(p);
+  return true;
+}
+
+// 拖动中经过某格：相邻就走；同行同列沿直线逐格推进；回到上一格＝退一步
+function dragStep(p, k) {
+  const c = p.cards;
+  if (!c || p.pos < 0 || p.finished || p.locked) return;
+  if (k === p.pos) return;
+  const h = p.hist[p.hist.length - 1];
+  if (h && k === h.pos) { undoStep(p); return; }
+  if (neighbors(c.W, c.H, p.pos).includes(k)) { walkTo(p, k, 'drag', false); return; }
+  const W = c.W;
+  const ti = k % W, tj = Math.floor(k / W);
+  const si = p.pos % W, sj = Math.floor(p.pos / W);
+  if (tj !== sj && ti !== si) return;
+  let guard = 0;
+  while (guard++ < 80) {
+    if (p.pos === k || p.finished || p.locked) break;
+    const cx = p.pos % W, cy = Math.floor(p.pos / W);
+    if (ti !== si && cy !== sj) break;
+    const nx = ti !== si ? cx + (ti > cx ? 1 : -1) : cx;
+    const ny = tj !== sj ? cy + (tj > cy ? 1 : -1) : cy;
+    const nk = ny * W + nx;
+    const before = p.pos;
+    walkTo(p, nk, 'drag', false);
+    if (p.pos === before) break;
+  }
+}
+
+// 按下某格：起步 / 从当前格继续拖 / 点一格走一步
+function firstTouch(p, k, loud) {
+  const c = p.cards;
+  if (!c) return;
+  if (p.pos < 0) {
+    if (k !== c.start) {
+      if (loud) {
+        const t = c.tp.get(k);
+        if (t != null) { flashCell(p, t, 'jump'); say(p, '从黄格「起」按下 · 紫格要走过去才能用', true); }
+        else { flashCell(p, k, 'bad'); say(p, '从黄格起步', true); }
+      }
+      return;
+    }
+    p.hist.push({ pos: p.pos, used: [...p.used] });
+    p.pos = k;
+    p.used.add(k);
+    paintGrid(p); updateLeft(p);
+    say(p, '按住别松手 · 沿相邻格一路拖过去');
+    return;
+    }
+  if (k === p.pos) {
+    if (loud && p.used.size === 1) say(p, '按住别松手 · 沿相邻格一路拖过去');
+    return;
+  }
+  if (neighbors(c.W, c.H, p.pos).includes(k)) { walkTo(p, k, 'tap', loud); return; }
+  if (loud) {
+    const t = c.tp.get(k);
+    if (t != null) { flashCell(p, t, 'jump'); say(p, '紫格要走过去才能用 · 同号的两颗是一对', true); }
+    else { flashCell(p, k, 'bad'); say(p, '只能走到相邻的格子', true); }
+  }
+}
+
+function tapCell(p, k, loud) { firstTouch(p, k, loud); }
+function undoStep(p) {
+  if (app.phase !== 'play' || p.finished || p.locked) return;
+  const h = p.hist.pop();
+  if (!h) return;
+  p.pos = h.pos;
+  p.used = new Set(h.used);
+  p.confirmCell = -1;
+  paintGrid(p); updateLeft(p);
+  say(p, '退了一步 · 换个方向试试');
+}
+
+// 点「重来本关」：清空已点亮，从黄格重新起步（计时不停）
+function resetStart(p) {
+  if (app.phase !== 'play' || p.finished || p.locked) return;
+  if (!p.used.size && p.pos < 0) return;
+  p.used = new Set();
+  p.pos = -1;
+  p.hist = []; p.confirmCell = -1;
+  paintGrid(p);
+  updateLeft(p);
+  p.tipEl.classList.remove('hot');
+  say(p, '已重来 · 从黄格重新起步');
+}
+
+function deadEnd(p) {
+  p.dead++;
+  p.locked = true;
+  say(p, '没路可走了 · 本关重来', true);
+  setTimeout(() => {
+    if (p.finished || app.phase !== 'play') { p.locked = false; return; }
+    p.used = new Set();
+    p.pos = -1;
+    p.hist = []; p.confirmCell = -1;
+    p.locked = false;
+    paintGrid(p);
+    updateLeft(p);
+    say(p, '重来一遍 · 换个顺序走');
+  }, 900);
+}
+
+function loadRound(p, round) {
+  const cfg = LEVELS[round];
+  p.round = round;
+  p.badge.classList.remove('show');
+  p.stage.classList.remove('done');
+  buildLevel(p);
+  p.roundEl.textContent = `第 ${round + 1}/${LEVELS.length} 关`;
+  p.segs.forEach((d, k) => { d.className = 'seg' + (k < round ? ' done' : k === round ? ' now' : ''); });
+  p.tipEl.textContent = cfg.tip;
+  p.tipEl.classList.remove('hot');
+  p.svg.classList.toggle('pre', app.phase === 'ready');
+  if (p.mirror) p.mirror.classList.toggle('pre', app.phase === 'ready');
+  fitBoard(p);
+}
+
+function nextRound(p) {
+  const now = performance.now();
+  const prev = p.laps.reduce((a, b) => a + b, 0);
+  p.laps.push(Math.round(now - app.t0 - prev));
+  if (p.round < LEVELS.length - 1) {
+    p.panel.classList.remove('flash');
+    void p.panel.offsetWidth;
+    p.panel.classList.add('flash');
+    const lap = p.laps[p.laps.length - 1];
+    loadRound(p, p.round + 1);
+    p.tipEl.textContent = `上一关 ${fmt(lap)} · ${LEVELS[p.round].tip}`;
+    return;
+  }
+  finishPlayer(p);
+}
+
+function finishPlayer(p) {
+  p.finished = true;
+  p.finishTime = Math.round(performance.now() - app.t0);
+  p.rank = app.players.filter(q => q.finished).length;
+  p.timeEl.textContent = fmt(p.finishTime);
+  p.timeEl.className = 'time small';
+  const prevBest = p.rank > 1
+    ? app.players.filter(q => q.finished).sort((a, b) => a.finishTime - b.finishTime)[p.rank - 2]
+    : null;
+  const gap = prevBest ? p.finishTime - prevBest.finishTime : 0;
+  const gapTxt = gap > 300 ? `距上一名 ${fmt(gap)} · ` : '';
+  const deadTxt = p.dead === 0 ? '零死路' : `死路 ${p.dead} 次`;
+  p.badge.innerHTML = `<div class="b1">走完了 · 第 ${p.rank} 名</div>
+    <div class="b2">${fmt(p.finishTime)}</div>
+    <div class="b3">${gapTxt}${deadTxt}</div>`;
+  p.b3Text = gapTxt + deadTxt;
+  p.badge.classList.add('show');
+  p.stage.classList.add('done');
+  p.svg.classList.add('dim');
+  p.cover.style.display = 'none';
+  saveScore(p);
+  uploadScore(p);
+  if (p.rank === 1) statusEl.textContent = '有人走完了！';
+}
+
+// ---------- 准备 → 倒计时 → 开始 ----------
+function applyPhaseVisual() {
+  const prep = app.phase === 'ready';
+  const hb = document.getElementById('btnHall'); if (hb) hb.style.display = prep ? '' : 'none'; // 开赛后藏起来，避免误按
+  app.players.forEach(p => {
+    p.cover.style.display = prep ? '' : 'none';
+    p.svg.classList.toggle('pre', prep);
+    if (p.mirror) p.mirror.classList.toggle('pre', prep);
+  });
+}
+
+function resetPanel(p) {
+  p.finished = false; p.finishTime = 0; p.rank = 0; p.ready = false;
+  p.laps = []; p.dead = 0;
+  p.badge.classList.remove('show');
+  p.stage.classList.remove('done');
+  p.countEl.classList.remove('show');
+  p.stage.classList.remove('cd');
+  p.readyBtn.style.display = '';
+  p.readyBtn.disabled = false;
+  p.readyBtn.textContent = '点击准备';
+  p.readyBtn.classList.remove('on');
+  p.timeEl.className = 'time';
+  p.timeEl.textContent = '00:00.0';
+  loadRound(p, 0);
+}
+
+function armGame() {
+  app.sessionId = uuid();
+  app.phase = 'ready';
+  app.started = false;
+  app.t0 = 0;
+  app.levels = null;
+  if (app.cdTimer) { clearTimeout(app.cdTimer); app.cdTimer = 0; }
+  app.players.forEach(resetPanel);
+  applyPhaseVisual();
+  statusEl.textContent = '先选姓名，再点格子上的「点击准备」';
+}
+
+function readyCount() { return app.players.filter(p => p.ready).length; }
+
+function setReady(p) {
+  if (app.phase !== 'ready' || p.ready) return;
+  if (!p.playerName) {
+    openNamePop(p);
+    statusEl.textContent = '先点面板下方选自己的姓名';
+    return;
+  }
+  p.ready = true;
+  p.readyBtn.textContent = '已准备 ✓';
+  p.readyBtn.classList.add('on');
+  p.readyBtn.disabled = true;
+  const n = readyCount();
+  statusEl.textContent = `已就位 ${n}/${app.players.length}`;
+  if (n === app.players.length) beginCountdown();
+}
+
+function beginCountdown() {
+  app.phase = 'countdown';
+  applyPhaseVisual();
+  let n = 3;
+  const paint = v => {
+    app.players.forEach(p => {
+      p.stage.classList.add('cd');
+      p.countEl.textContent = v;
+      p.countEl.classList.add('show');
+    });
+  };
+  paint(n);
+  statusEl.textContent = '3 秒后开始…';
+  const step = () => {
+    n--;
+    if (n > 0) { paint(n); statusEl.textContent = `${n} 秒后开始…`; app.cdTimer = setTimeout(step, 1000); return; }
+    startPlay();
+  };
+  app.cdTimer = setTimeout(step, 1000);
+}
+
+function startPlay() {
+  app.cdTimer = 0;
+  app.phase = 'play';
+  app.started = true;
+  app.t0 = performance.now();
+  app.levels = genLevelSet();   // 本局六张图，四人共用，同一关图形完全一样
+  applyPhaseVisual();
+  app.players.forEach(p => {
+    p.countEl.classList.remove('show');
+    p.stage.classList.remove('cd');
+    p.ready = false;
+    p.timeEl.className = 'time';
+    p.timeEl.textContent = '00:00.0';
+    // 正式开局重新出一张图：准备阶段看到的模糊图不作数
+    loadRound(p, 0);
+    p.svg.classList.remove('pre');
+    if (p.mirror) p.mirror.classList.remove('pre');
+  });
+  statusEl.textContent = '计时中…';
+  if (!app.raf) app.raf = requestAnimationFrame(tick);
+}
+
+function tick() {
+  app.raf = requestAnimationFrame(tick);
+  if (!app.started) return;
+  const el = performance.now() - app.t0;
+  let done = 0;
+  for (const p of app.players) {
+    if (p.finished) { done++; continue; }
+    p.timeEl.textContent = fmt(el);
+  }
+  if (done === app.players.length) statusEl.textContent = '全部走完！点「换一盘」换下一批同学';
+  else if (done > 0) statusEl.textContent = `已走完 ${done}/${app.players.length}`;
+  else statusEl.textContent = '计时中…';
+}
+
+// ---------- 榜单：云端优先，云端不可用时退回本机 ----------
+const SB_URL = 'https://ixnuxflxdthnismazwvd.supabase.co/rest/v1';
+const SB_KEY = 'sb_publishable_GZaeyxzqRbkPMy8QkV5qlA_hT8tHsWs';
+const GAME = 'panji';
+
+/* ---------- 待上传队列：传不上去先存本机，联网了再补 ---------- */
+var MQ = (function () {
+  var KEY = 'moa_pending_scores_v1', MAXQ = 400;
+  var read = function () {
+    try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  };
+  var write = function (a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(-MAXQ))); } catch (e) { } };
+  var idOf = function (x) { return [x.game, x.session_id, x.player_name].join('|'); };
+
+  function enqueue(payload, err) {
+    if (!payload || !payload.session_id) return read().length;
+    var list = read(), k = idOf(payload), old = null;
+    for (var i = 0; i < list.length; i++) if (idOf(list[i].payload) === k) { old = list[i]; break; }
+    if (old) { old.tries = (old.tries || 0) + 1; old.err = String(err || '').slice(0, 120); }
+    else list.push({ payload: payload, at: Date.now(), tries: 1, err: String(err || '').slice(0, 120) });
+    write(list);
+    return list.length;
+  }
+
+  // 补传前先查重：上次可能写成功但没收到响应，免得重复上榜
+  function alreadyThere(p) {
+    var q = SB_URL + '/scores?select=session_id'
+      + '&game=eq.' + encodeURIComponent(p.game)
+      + '&session_id=eq.' + encodeURIComponent(p.session_id)
+      + '&player_name=eq.' + encodeURIComponent(p.player_name) + '&limit=1';
+    return fetch(q, { headers: { apikey: SB_KEY } }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (a) { return Array.isArray(a) && a.length > 0; });
+  }
+
+  var busy = false;
+  function flush() {
+    if (busy) return Promise.resolve(0);
+    var list = read();
+    if (!list.length) return Promise.resolve(0);
+    busy = true;
+    var done = {}, fail = 0, sent = 0;
+    var chain = Promise.resolve();
+    list.forEach(function (item) {
+      chain = chain.then(function () {
+        if (fail >= 2) return;
+        return alreadyThere(item.payload).then(function (has) {
+          if (has) { done[idOf(item.payload)] = 1; return; }
+          return fetch(SB_URL + '/scores', {
+            method: 'POST',
+            headers: {
+              apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY,
+              'Content-Type': 'application/json', Prefer: 'return=minimal',
+            },
+            body: JSON.stringify(item.payload),
+          }).then(function (r) {
+            if (!r.ok) return r.text().then(function (t) { throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 100)); });
+            done[idOf(item.payload)] = 1; sent++;
+          });
+        }).catch(function (e) {
+          fail++;
+          item.tries = (item.tries || 0) + 1;
+          item.err = String(e && e.message || '').slice(0, 120);
+        });
+      });
+    });
+    return chain.then(function () {
+      write(read().filter(function (x) { return !done[idOf(x.payload)]; }));
+      busy = false;
+      if (sent) {
+        console.info('[score] 已补传 ' + sent + ' 条');
+        try {
+          [].forEach.call(document.querySelectorAll('.b3'), function (el) {
+            var t = el.textContent || '';
+            if (t.indexOf('待补榜') >= 0 || t.indexOf('联网后补榜') >= 0) {
+              el.textContent = t.replace(/已存本机，待补榜|已存本机，联网后补榜/, '已补传 ✓');
+              el.style.color = '#7be495';
+            }
+          });
+        } catch (e2) { }
+      }
+      return sent;
+    });
+  }
+
+  function count() { return read().length; }
+  return { enqueue: enqueue, flush: flush, count: count };
+})();
+window.addEventListener('online', function () { MQ.flush(); });
+setTimeout(function () { MQ.flush(); }, 2500);
+setInterval(function () { if (MQ.count()) MQ.flush(); }, 60000);
+const maskName = n => { const s = String(n || ''); return s.length <= 1 ? (s || '—') : s[0] + '＊'; };
+
+const RANK_KEY = 'js_rank_' + (CLASS_CODE || 'home');
+function getRank() {
+  try { const a = JSON.parse(localStorage.getItem(RANK_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function saveScore(p) {
+  if (!CLASS_CODE) return;
+  const rows = getRank();
+  rows.push({ name: p.playerName || '匿名', ms: p.finishTime, dead: p.dead, at: Date.now() });
+  try { localStorage.setItem(RANK_KEY, JSON.stringify(rows.slice(-200))); } catch (e) { }
+}
+function localRows() {
+  const rows = getRank();
+  const best = new Map();
+  for (const r of rows) {
+    const cur = best.get(r.name);
+    if (!cur || r.ms < cur.ms) best.set(r.name, r);
+  }
+  return [...best.values()].sort((a, b) => a.ms - b.ms).map(r => ({
+    name: r.name, cls: CLASS_CODE || '本机', code: CLASS_CODE || '本机',
+    rounds: LEVELS.length, ms: r.ms, at: new Date(r.at),
+  }));
+}
+
+async function fetchRuns() {
+  const map = new Map();
+  try {
+    const base = SB_URL + '/scores?select=class_code,player_name&game=eq.' + GAME
+      + '&rounds_total=eq.' + LEVELS.length + '&season=eq.' + encodeURIComponent(SEASON) + '&limit=1000';
+    let offset = 0;
+    for (let page = 0; page < 5; page++) {
+      const r = await fetch(base + '&offset=' + offset, { headers: { apikey: SB_KEY } });
+      if (!r.ok) break;
+      const list = await r.json();
+      list.forEach(x => {
+        const k = (x.class_code || '').trim() + '|' + x.player_name;
+        map.set(k, (map.get(k) || 0) + 1);
+      });
+      if (list.length < 1000) break;
+      offset += 1000;
+    }
+  } catch (e) { }
+  return map;
+}
+
+async function fetchCloudRank(cls) {
+  let url = SB_URL + '/leaderboard?select=game,class_code,player_name,rounds_total,total_ms,created_at'
+    + '&game=eq.' + GAME + '&rounds_total=eq.' + LEVELS.length
+    + '&season=eq.' + encodeURIComponent(SEASON) + '&order=total_ms.asc&limit=500';
+  if (cls) url += '&class_code=eq.' + encodeURIComponent(cls);
+  const r = await fetch(url, { headers: { apikey: SB_KEY } });
+  if (!r.ok) {
+    const body = await r.text().catch(() => '');
+    if (/42703|PGRST204|does not exist|Could not find/.test(body)) throw new Error('数据库未升级');
+    throw new Error('HTTP ' + r.status);
+  }
+  return r.json();
+}
+
+const PAGE_SIZE = 10;
+const rankPanels = new Map();
+const CLASS_LIST = ['三（1）','三（2）','四（1）','四（2）','五（1）','五（2）','六（1）'];
+const CLASS_HIDDEN = ['vip'];
+
+function renderRows(el, rows, mask) {
+  const prev = rankPanels.get(el.id);
+  let tab = prev ? prev.tab : 'all';
+  if (tab !== 'all' && !rows.some(r => (r.code || '').trim() === tab)) tab = 'all';
+  rankPanels.set(el.id, { rows, mask, pager: document.getElementById('rankPager'), page: 1, tab });
+  paintRankTabs(rows);
+  paintRank(el.id);
+}
+function tabRows(st) {
+  return (st.tab && st.tab !== 'all') ? st.rows.filter(r => (r.code || '').trim() === st.tab) : st.rows;
+}
+const NATSORT = (a, b) => a.localeCompare(b, 'zh-Hans-CN', { numeric: true });
+function paintRankTabs(rows) {
+  const codes = [...new Set(rows.map(r => (r.code || '').trim()).filter(Boolean))]
+    .filter(c => !CLASS_HIDDEN.includes(c)).sort(NATSORT);
+  const list = [...CLASS_LIST, ...codes.filter(c => !CLASS_LIST.includes(c))];
+  rankTabsEl.innerHTML = '<button data-tab="all"' + (rankTab === 'all' ? ' class="on"' : '') + '>全部班级</button>'
+    + list.map(c => '<button data-tab="' + esc(c) + '" class="' + (rankTab === c ? 'on' : '') + (codes.includes(c) ? '' : 'empty') + '">' + esc(c) + '</button>').join('');
+}
+function updateRankNote(prefix) {
+  const st = rankPanels.get('rankList'); if (!st) return;
+  const n = tabRows(st).length;
+  rankNoteEl.textContent = (prefix || '云端成绩') + ' · 共 ' + n + ' 条'
+    + (st.tab === 'all' ? '' : '（' + st.tab + ' 班）') + ' · 每人只取最快一次';
+}
+function paintRank(id) {
+  const st = rankPanels.get(id); if (!st) return;
+  const el = document.getElementById(id);
+  const titleEl = document.querySelector('#boardLayer h3');
+  if (titleEl && id === 'rankList') titleEl.textContent = '排行榜 · ' + (st.tab && st.tab !== 'all' ? st.tab + ' 班' : '全部名次');
+  const rows = tabRows(st);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  st.page = Math.min(Math.max(1, st.page), pages);
+  if (!rows.length) {
+    el.innerHTML = '<div class="rank-empty">还没有成绩，完成一局就上榜</div>';
+    if (st.pager) st.pager.innerHTML = '';
+    return;
+  }
+  const start = (st.page - 1) * PAGE_SIZE;
+  el.innerHTML = rows.slice(start, start + PAGE_SIZE).map((r, i) => {
+    const no = start + i + 1;
+    return `
+    <div class="rank-row">
+      <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
+      <div class="rank-name"><span class="nm">${esc(st.mask ? maskName(r.name) : r.name)}</span>${st.mask ? '' : teacherTag(r.name, no)}</div>
+      <div class="rank-class">${esc(r.cls)}</div>
+      <div class="rank-clear">${r.rounds} 关</div>
+      <div class="rank-runs">${r.runs || 1} 次</div>
+      <div class="rank-time">${fmtPrecise(r.ms)}</div>
+      <div class="rank-date">${dateFull(r.at)}</div>
+    </div>`;
+  }).join('');
+  if (st.pager) {
+    st.pager.innerHTML = pagerHtml(pages, st.page, rows.length);
+    st.pager.querySelectorAll('button[data-pg]').forEach(b => {
+      b.onclick = () => { st.page = Number(b.dataset.pg); paintRank(id); };
+    });
+  }
+}
+function pagerHtml(pages, page, total) {
+  if (pages <= 1) return `<span class="pinfo">共 ${total} 条 · 1 页</span>`;
+  const nums = [];
+  if (pages <= 10) { for (let i = 1; i <= pages; i++) nums.push(i); }
+  else {
+    nums.push(1);
+    const s = Math.max(2, page - 2), e = Math.min(pages - 1, page + 2);
+    if (s > 2) nums.push('…');
+    for (let i = s; i <= e; i++) nums.push(i);
+    if (e < pages - 1) nums.push('…');
+    nums.push(pages);
+  }
+  const item = n => n === '…' ? '<span class="dots">…</span>'
+    : `<button data-pg="${n}" class="${n === page ? 'on' : ''}">${n}</button>`;
+  return `<span class="pinfo">共 ${total} 条 · 第 ${page}/${pages} 页</span>`
+    + `<button data-pg="${page - 1}" ${page === 1 ? 'disabled' : ''}>上一页</button>`
+    + nums.map(item).join('')
+    + `<button data-pg="${page + 1}" ${page === pages ? 'disabled' : ''}>下一页</button>`;
+}
+
+const boardLayer = document.getElementById('boardLayer');
+const rankListEl = document.getElementById('rankList');
+const rankNoteEl = document.getElementById('rankNote');
+const rankTabsEl = document.getElementById('rankTabs');
+const btnRank = document.getElementById('btnRank');
+let rankTab = 'all';
+
+async function refreshRank() {
+  rankNoteEl.textContent = '读取中…';
+  try {
+    const data = await fetchCloudRank('');
+    const runs = await fetchRuns();
+    const rows = data.map(r => ({
+      name: r.player_name,
+      cls: r.class_code + ' 班',
+      code: (r.class_code || '').trim(),
+      rounds: r.rounds_total || LEVELS.length,
+      runs: runs.get((r.class_code || '').trim() + '|' + r.player_name) || 1,
+      ms: r.total_ms,
+      at: new Date(r.created_at),
+    }));
+    renderRows(rankListEl, rows, !CLASS_CODE);
+    updateRankNote('云端成绩');
+  } catch (e) {
+    renderRows(rankListEl, localRows(), false);
+    rankNoteEl.textContent = '云端榜暂不可用（' + (e.message || '') + '），先显示本机成绩'
+      + (MQ.count() ? '；另有 ' + MQ.count() + ' 条成绩待上传' : '');
+  }
+}
+
+btnRank.onclick = () => { boardLayer.classList.add('show'); refreshRank(); };
+document.getElementById('rankClose').onclick = () => boardLayer.classList.remove('show');
+document.getElementById('rankRefresh').onclick = refreshRank;
+rankTabsEl.addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  rankTab = b.dataset.tab;
+  const st = rankPanels.get('rankList');
+  if (st) { st.tab = rankTab; st.page = 1; paintRank('rankList'); }
+  rankTabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  updateRankNote('云端成绩');
+});
+
+// ---------- 成绩上传 ----------
+async function uploadScore(p) {
+  const b3 = p.badge.querySelector('.b3');
+  if (!CLASS_CODE) return;
+  const base = p.b3Text != null ? p.b3Text : (b3 ? b3.textContent : '');
+  const payload = {
+    session_id: app.sessionId,
+    class_code: CLASS_CODE,
+    player_name: p.playerName || '匿名',
+    total_ms: Math.max(8000, Math.round(p.finishTime)),
+    rounds: p.laps,
+    rounds_total: LEVELS.length,
+    game: GAME,
+    season: SEASON,
+    detail: { laps: p.laps, dead: p.dead },
+  };
+  try {
+    const r = await fetch(SB_URL + '/scores', {
+      method: 'POST',
+      headers: {
+        apikey: SB_KEY,
+        Authorization: 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) {
+      const t = await r.text();
+      throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 100));
+    }
+    if (b3) b3.textContent = base + ' · 已上榜 ✓';
+  } catch (e) {
+    const code = (e.message.match(/HTTP (\d+)/) || [])[1] || '';
+    const retriable = !code || code[0] === '5' || code === '408' || code === '429';
+    if (retriable) MQ.enqueue(payload, e.message);
+    if (b3) b3.textContent = base + (retriable ? ' · 已存本机，联网后补榜' : ' · 已记本机');
+    console.warn('[score] 上传失败:', e.message);
+  }
+}
+
+// ---------- 姓名 / 名单（与另外几个游戏共用一份 roster.json） ----------
+const NAMES_KEY = 'jz_names_' + (CLASS_CODE || 'home');
+function getNames() {
+  try { const a = JSON.parse(localStorage.getItem(NAMES_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+const TS_KEY = 'jz_names_ts_' + (CLASS_CODE || 'home');
+function writeNames(a) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(a)); } catch (e) { } }
+
+var ROSTER_EMBED = {"三（1）":["曹可馨","方宇航","冯蒙易","冯佩灵","韩嘉旭","胡海锋","胡浩铭","胡昕宇","黄沐阳","黄欣宇","江玉竹","曾楚轩","蒋东耀","黎明皓","李思雯","刘溪","刘雨曦","刘昱迪","潘嘉奕","潘诗怡","邱锦瀚","邱紫钰","陈紫怡","史涵麟","汤玉龙","汪以初","王浩睿","吴则勉","熊玺耀","严茹玉","杨佳玉","姚天佑","袁卿冉","程舒雯","占峻辰","张嘉毅","钟一玲","朱婧婕","王诗涵","赵婧彤","胡俊林","金歆恬","董宸浩","都柏楠","杜言蹊","范家乐","方沐尧","刘锦诚"],"三（2）":["王文涛","胡唯昆","钟婉晴","徐佳雯","董锦滨","张嘉乐","范君瑞","徐木海","刘圣强","冯子浩","汪炎彬","黄雨烽","余光祥","朱佳志","高彩权","万智轩","石任哲","汪皓宁","余乐轩","张宗旭","李璧霖","洪豫轩","郭丹尼","冯凯睿","叶圣淦","汪诗琪","张莹雪","江欣然","余晨妍","曹芷怡","张芯悦","程思颖","陈梓萱","张唯一","许婉萍","余诗曼","刘子妤","周林溪","曹凌嫣","赫若菱","范梓琳","杜林彤","吴琳桐","邵佳琪","汪之晟","万思琪"],"四（1）":["王雪","张宇皓","金筱晶","胡振宇","李建欢","王昱翔","叶志远","黄诗颖","程安俊","陈凯阳","余志文","邵逸晨","彭语芯","胡梓欣","王子诺","王可馨","江政宇","叶宇轩","童浩宇","郭陈一墨","宋哲熙","江欣璐","邵鸣权","孙皓轩","刘亦妮","梁逸帆","王子妤","李佳怡","吴悠","柳雨薇","肖忻怡","蒋月霖","张柯蕊","张涵睿","占梓豪","周瑞谦","詹瑾瑶","柳子墨","戴恩佐","鄢睿伊","洪成宇","余佑泽","陈乐之","王梓诺"],"四（2）":["陈逸轩","陈宇皓","杜芸汐","范语楠","韩俊旭","黄铭昊","金益辉","李匡羽","李祖俊","刘非凡","刘昭琳","马一顺","全佳彤","沈舒妍","盛书磊","汪孝贤","王辰硕","文新宇","吴烨辰","吴奕墨","熊朗财","徐佳怡","徐伟强","徐泽轩","杨丹青","叶辰夕","于泽辉","余凌睿","余学伟","余艺菲","余子荀","喻梓妍","张云菲","郑智璇","朱承浩","朱志凌","吴静瑶","查祖衡","徐诗诗","廖俊泽","邱晗陌"],"五（1）":["张琳琅","刘书玥","童艺","徐可","胡欧伊","曹振翔","张训榜","盛煜城","余润昇","曹懿歌","汪妮","欧阳靖雪","金安然","聂子轩","王博文","李诗谊","刘振昊","江晨昊","张学骞","李可欣","刘雨桐","曲冠杰","程月源","胡锦程","吴晨玉","杨晓杰","王家阳","宁璟天","张溢晨","江钰璐","项宇彤","陈怡岚","向馨晨","叶瑞雅","方斯可","周宇扬","汪梓涵","胡靖宇","廖苏航","叶芳琪","徐盛乐"],"五（2）":["陈羽菲","邱勇盛","邹诺希","林诗雨","王梓彤","刘文锦","吴艾丽","高紫荌","江依婷","喻梓萌","朱语嫣","钟婉莹","郑春钒","陈亦泽","曾海亿","刘圣雨","段子轩","段子昆","邹令航","郝若晴","余浩宇","张美琪","程语恬","戴铭杰","朱景辰","徐若熙","朱婧婵","冯雨嘉","叶世雅","刘骏熙","万浩丁","冯可馨","邱锦妍","徐宸轩","杨瑜萱","刘苏航","黄雨晴","汪紫蕊","徐雨欣","余佑涵","吴享振"],"六（1）":["余昊萱","韩蕙筠","喻俊尧","詹子玉","涂瑜熙","刘永诚","刘永信","吴静怡","韩思佳","汤梦琦","张晨馨","江子梦","叶欣阳","胡佳怡","徐若曦","邓语轩","余艾妮","阮宝毅","杨易可","吴文祥","彭哲瀚","周子祺","吕子康","董梓琛","任俊洁","陆一凡","梁梦瑶","高乐颜","史思敏","项子疆","朱雨麒","江青阳","马馨萍","周年瑞","钟梓洋","杨馨晨","王嘉钰","彭圣棋","段依晨","余雅君","张沁媛","冯唐启","程子腾","余晨雪","胡华睿","董梓豪","冯雨轩","曾思微","刘轩","余萌萌","单美琴","李雨晨","盛子怡","胡明慧","朱子成","汪欣阳","叶浩铭","徐琴","徐峻熙","朱宗伟","李宗远","洪子默","王熙诺","刘若曦"]};
+function normCls(s){
+  return String(s == null ? '' : s).replace(/\s+/g, '')
+    .replace(/（/g, '(').replace(/）/g, ')').replace(/班$/, '');
+}
+function pickRoster(j, c) {
+  if (Array.isArray(j)) return j;
+  const map = (j && (j.classes || j)) || {};
+  const key = normCls(c);
+  const hit = Object.keys(map).find(k => normCls(k) === key);
+  if (hit) return map[hit] || [];
+  return map[c] || [];
+}
+async function syncRoster() {
+  if (!CLASS_CODE) return;
+  try {
+    const r = await fetch('roster.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    const arr = pickRoster(j, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+    if (!arr.length) return;
+    const localTs = Number(localStorage.getItem(TS_KEY)) || 0;
+    const srvTs = Date.parse(r.headers.get('last-modified') || '') || 0;
+    if (localTs && srvTs && localTs > srvTs && getNames().length) return;
+    writeNames(arr);
+  } catch (e) {
+    if (location.protocol === 'file:') {          // 双击本地文件打开时，浏览器不许读 roster.json，用页面内置预览名单
+      const em = pickRoster(ROSTER_EMBED, CLASS_CODE).map(x => String(x).trim()).filter(Boolean).slice(0, 120);
+      if (em.length) writeNames(em);
+    }
+  }
+}
+syncRoster();
+
+function openNamePop(p) {
+  if (app.phase !== 'ready') return;
+  p.namePop.classList.add('show');
+  layoutNamePop(p);
+  const names = getNames();
+  const idx = p.playerName ? names.indexOf(p.playerName) : -1;
+  p.namePage = idx >= 0 ? Math.floor(idx / p.pageSize) : 0;
+  renderNamePop(p);
+}
+const NAME_FIXED = 140;
+function nameMetrics(s) {
+  if (s < 260) return { font: 13, row: 28, col: 48, gap: 4, head: 13, btn: 12 };
+  if (s < 380) return { font: 15, row: 34, col: 72, gap: 5, head: 15, btn: 13 };
+  return { font: 18, row: 42, col: 96, gap: 6, head: 17, btn: 15 };
+}
+function layoutNamePop(p) {
+  const wrap = p.panel.querySelector('.boardwrap');
+  if (!wrap) return;
+  const s = p.side || Math.min(wrap.clientWidth, wrap.clientHeight);
+  const h = wrap.clientHeight;
+  const pop = p.namePop;
+  const m = nameMetrics(s);
+  pop.style.setProperty('--np-font', m.font + 'px');
+  pop.style.setProperty('--np-row', m.row + 'px');
+  pop.style.setProperty('--np-col', m.col + 'px');
+  pop.style.setProperty('--np-gap', m.gap + 'px');
+  pop.style.setProperty('--np-head', m.head + 'px');
+  pop.style.setProperty('--np-btn', m.btn + 'px');
+  const inner = s - 16;
+  const cols = Math.max(1, Math.floor((inner + m.gap) / (m.col + m.gap)));
+  const maxH = Math.min(Math.max(Math.round(s * 1.1), 300), Math.round(h * 0.9));
+  const rows = Math.max(3, Math.floor((maxH - NAME_FIXED + m.gap) / (m.row + m.gap)));
+  p.pageSize = Math.max(4, cols * rows);
+  const popH = Math.min(NAME_FIXED + rows * m.row + (rows - 1) * m.gap, maxH);
+  pop.style.height = popH + 'px';
+  pop.style.top = Math.max(0, h - popH) + 'px';
+}
+function closeNamePop(p) { p.namePop.classList.remove('show'); }
+
+function renderNamePop(p) {
+  const list = p.namePop.querySelector('.namepop-list');
+  const names = getNames();
+  const taken = new Set(app.players.filter(q => q !== p && q.playerName).map(q => q.playerName));
+  const size = p.pageSize || 20;
+  const pages = Math.max(1, Math.ceil(names.length / size));
+  if (!(p.namePage >= 0) || p.namePage > pages - 1) p.namePage = 0;
+  if (!names.length) {
+    list.innerHTML = `<div class="namepop-empty">还没有本班名单。<br>请老师更新网站上的 roster.json</div>`;
+  } else {
+    const start = p.namePage * size;
+    list.innerHTML = names.slice(start, start + size).map(nm => {
+      const busy = taken.has(nm) && nm !== p.playerName;
+      const sel = nm === p.playerName;
+      return `<button data-nm="${esc(nm)}" class="${busy ? 'taken' : ''}${sel ? ' sel' : ''}">${esc(nm)}</button>`;
+    }).join('');
+    list.querySelectorAll('button[data-nm]').forEach(b => {
+      if (b.classList.contains('taken')) return;
+      b.onclick = () => setPlayerName(p, b.dataset.nm);
+    });
+  }
+  paintNamePager(p, pages);
+  list.scrollTop = 0;
+}
+function paintNamePager(p, pages) {
+  const prev = p.namePop.querySelector('.pg-prev');
+  const next = p.namePop.querySelector('.pg-next');
+  p.namePop.querySelector('.pg-info').textContent = '第 ' + (p.namePage + 1) + ' / ' + pages + ' 页';
+  prev.disabled = p.namePage <= 0;
+  next.disabled = p.namePage >= pages - 1;
+}
+function turnNamePage(p, d) {
+  const size = p.pageSize || 20;
+  const pages = Math.max(1, Math.ceil(getNames().length / size));
+  const np = Math.min(Math.max(p.namePage + d, 0), pages - 1);
+  if (np === p.namePage) return;
+  p.namePage = np;
+  renderNamePop(p);
+}
+function setPlayerName(p, name) {
+  p.playerName = name;
+  p.nameSlot.textContent = name;
+  p.nameSlot.classList.add('sel');
+  closeNamePop(p);
+  const n = app.players.filter(q => q.playerName).length;
+  statusEl.textContent = `已选姓名 ${n}/${app.players.length}`;
+}
+function clearNames() {
+  app.players.forEach(p => {
+    p.playerName = '';
+    p.nameSlot.textContent = '＋ 选姓名';
+    p.nameSlot.classList.remove('sel');
+    closeNamePop(p);
+  });
+}
+
+// ---------- 换一盘 ----------
+let nextAt = 0, nextTimer = 0;
+btnNext.onclick = () => {
+  const running = app.phase === 'play' || app.phase === 'countdown';
+  if (running && performance.now() - nextAt > 2600) {
+    nextAt = performance.now();
+    btnNext.textContent = '再点一次确认';
+    btnNext.classList.add('warn');
+    clearTimeout(nextTimer);
+    nextTimer = setTimeout(() => {
+      nextAt = 0; btnNext.textContent = '换一盘'; btnNext.classList.remove('warn');
+    }, 2600);
+    return;
+  }
+  clearTimeout(nextTimer);
+  nextAt = 0;
+  btnNext.classList.remove('warn');
+  clearNames();
+  armGame();
+  statusEl.textContent = '新一组：四人重新选姓名';
+};
+
+// ---------- 初始化 ----------
+document.getElementById('boards').style.setProperty('--cols', PLAYER_N);
+document.getElementById('boards').style.setProperty('--pmax', ({1:'880px',2:'830px',3:'660px'})[PLAYER_N] || '99999px');
+for (let i = 0; i < PLAYER_N; i++) makePlayer(i);
+const classTag = document.getElementById('classTag');
+classTag.textContent = CLASS_CODE ? ' · ' + CLASS_CODE + ' 班' : '';
+document.title = '盘迹 · ' + (CLASS_CODE ? CLASS_CODE + ' 班' : PLAYER_N + ' 人同屏');
+app.sessionId = uuid();
+armGame();
+app.players.forEach(p => setTimeout(() => fitBoard(p), 0));
+
+btnFull.onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (app.phase === 'ready') {
+      if (app.players.some(p => !p.playerName)) { statusEl.textContent = '还有同学没选姓名'; return; }
+      app.players.forEach(p => setReady(p));
+    }
+  }
+});
+window.addEventListener('resize', () => app.players.forEach(fitBoard));
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+
+// ======================= 玩法演示 =======================
+(function demoInit() {
+  const layer = document.getElementById('demo');
+  const svg = document.getElementById('demoSvg');
+  const tipEl = document.getElementById('demoTip');
+  const btn = document.getElementById('btnDemo');
+  if (!layer || !svg || !btn) return;
+
+  // 演示盘：固定 6×5，带一对传送 + 2 块红障碍，五种格子都能讲到
+  const pz = makeGraph({ w: 6, h: 5, tp: 2 }, mulberry32(20261136));
+  if (!pz) return;
+  const W = pz.W, H = pz.H, sol = pz.solution, start = pz.start, end = pz.end;
+  const wallSet = new Set(pz.walls);
+  const order = new Map();
+  sol.forEach((k, i) => order.set(k, i));
+  const tpAt = sol.findIndex(k => pz.tp.has(k));
+
+  const cells = [];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = j * W + i;
+    let cls = 'dc';
+    if (k === start) cls += ' start';
+    else if (k === end) cls += ' end';
+    else if (pz.tp.has(k)) cls += ' tp';
+    else if (wallSet.has(k)) cls += ' wall';
+    cells.push('<rect class="' + cls + '" data-i="' + k + '" x="' + (i + .02) + '" y="' + (j + .02) + '" width=".96" height=".96" rx=".06"/>');
+  }
+  const tags = [];
+  const tag = (k, t, c, dx, dy) => {
+    const i = k % W, j = Math.floor(k / W);
+    tags.push('<text class="dtg ' + c + '" x="' + (i + .5 + (dx || 0)) + '" y="' + (j + .5 + (dy || 0)) + '">' + t + '</text>');
+  };
+  tag(start, '起', 'start');
+  tag(end, '终', 'end');
+  const pid = new Map(), seenP = new Set(); let pn = 0;
+  pz.tp.forEach((v, k) => {
+    if (seenP.has(k)) return;
+    seenP.add(k); seenP.add(v); pn++;
+    pid.set(k, pn); pid.set(v, pn);
+  });
+  pid.forEach((n, k) => tag(k, String(n), 'tp tpno', 0.3, -0.3));
+
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.innerHTML = cells.join('') + tags.join('') + '<circle class="pen" cx="0" cy="0" r="0.19"/>';
+  svg.style.width = '520px';
+  svg.style.height = Math.round(520 * H / W) + 'px';
+  const cellEls = [...svg.querySelectorAll('rect.dc')];
+  const penEl = svg.querySelector('circle.pen');
+
+  const CSSIN = document.createElement('style');
+  CSSIN.textContent = `
+    #demoSvg rect.dc{ fill:#1b2440; stroke:#2c3a63; stroke-width:.07; }
+    #demoSvg rect.dc.start{ fill:#9c730f; stroke:#ffe08a; stroke-width:.14; }
+    #demoSvg rect.dc.end{ fill:#1e6e46; stroke:#8df0a8; stroke-width:.14; }
+    #demoSvg rect.dc.wall{ fill:#5c1b2b; stroke:#ff5a70; stroke-width:.12; }
+    #demoSvg rect.dc.tp{ fill:#552584; stroke:#c79dff; stroke-width:.12; }
+    #demoSvg rect.dc.used{ fill:#235a68; stroke:#63d6f0; }
+    #demoSvg rect.dc.start.used{ fill:#b8860b; stroke:#ffe08a; }
+    #demoSvg rect.dc.tp.used{ fill:#7a4bd0; stroke:#e0ccff; }
+    #demoSvg rect.dc.wall.warn{ animation:dwall .7s ease-in-out infinite; }
+    #demoSvg rect.dc.tp.warn{ animation:dtp .7s ease-in-out infinite; }
+    @keyframes dwall{ 0%,100%{fill:#5c1b2b} 50%{fill:#a8202f} }
+    @keyframes dtp{ 0%,100%{fill:#552584} 50%{fill:#8b5cf6} }
+    #demoSvg circle.pen{ fill:#ffe07a; stroke:#fff6cf; stroke-width:.07; filter:drop-shadow(0 0 .7px #ffd166); }
+    #demoSvg text.dtg{ font-family:'Microsoft YaHei',sans-serif; font-weight:900; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+    #demoSvg text.dtg.start{ font-size:0.5px; fill:#fff6cf; }
+    #demoSvg text.dtg.end{ font-size:0.5px; fill:#d6ffe2; }
+    #demoSvg text.dtg.tpno{ font-size:0.44px; fill:#f0e0ff; }
+    #demoSvg text.dtg.tp{ font-size:0.4px; fill:#e2ccff; }
+    .demo-legend{ display:flex; gap:20px; font-size:19px; font-weight:700; color:#c7d3f2; letter-spacing:1px; }
+    .demo-legend span{ display:flex; align-items:center; gap:7px; }
+    .demo-legend i{ width:16px; height:16px; border-radius:4px; display:block; }
+    .demo-legend .lg-s{ background:#9c730f; border:2px solid #ffe08a; }
+    .demo-legend .lg-u{ background:#235a68; border:2px solid #63d6f0; }
+    .demo-legend .lg-w{ background:#5c1b2b; border:2px solid #ff5a70; }
+    .demo-legend .lg-t{ background:#552584; border:2px solid #c79dff; }
+    .demo-legend .lg-e{ background:#1e6e46; border:2px solid #8df0a8; }
+  `;
+  document.head.appendChild(CSSIN);
+
+  // 时间轴：起步两格慢一点，踩到传送、到达终点各停一下
+  const STEP = 170, START_STEP = 320, HOLD_TP = 1300, HOLD_END = 1600;
+  const marks = [];
+  let tt = 0;
+  for (let i = 0; i < sol.length; i++) {
+    marks.push(tt);
+    tt += (i === 0 || i === 1) ? START_STEP : STEP;
+    if (i === tpAt) tt += HOLD_TP;
+    if (tpAt >= 0 && i === tpAt + 2) tt += 800;
+  }
+  const TOTAL = tt;
+  const PERIOD = TOTAL + HOLD_END;
+
+  const st = { on: false, raf: 0, t0: 0 };
+
+  function phaseOf(k) {
+    if (k >= sol.length) return 'end';
+    if (tpAt >= 0 && k >= tpAt + 2 && k <= tpAt + 5) return 'wall';
+    if (tpAt >= 0 && k >= tpAt && k <= tpAt + 1) return 'tp';
+    if (k > 2) return 'walk';
+    return 'start';
+  }
+
+  const TIP = {
+    start: ['黄格「起」：按住它，沿相邻格一路拖过去', '#ffd166'],
+    walk: ['蓝格：沿相邻格拖过去点亮 · 走过的不许再走', '#7fd7f0'],
+    tp: ['紫格「1」「2」：同号是一对，踩上去瞬移到那颗', '#c79dff'],
+    wall: ['红格：障碍，踩进去就出局 · 绕开它', '#ff8095'],
+    end: ['绿格「终」：留到最后，全盘点亮就过关', '#8df0a8'],
+  };
+
+  function kAt(t) {
+    let k = 0;
+    for (let i = 0; i < marks.length; i++) { if (marks[i] <= t) k = i + 1; else break; }
+    return k;
+  }
+
+  function paint(t) {
+    t = Math.max(0, t || 0);
+    const k = kAt(t);
+    const phase = phaseOf(k);
+
+    cellEls.forEach((el) => {
+      const raw = +el.dataset.i;
+      const cls = ['dc'];
+      if (raw === start) cls.push('start');
+      else if (raw === end) cls.push('end');
+      else if (pz.tp.has(raw)) cls.push('tp');
+      else if (wallSet.has(raw)) cls.push('wall');
+      const q = order.get(raw);
+      if (q != null && q < k && !(raw === end && k >= sol.length)) cls.push('used');
+      if (phase === 'wall' && wallSet.has(raw)) cls.push('warn');
+      if (phase === 'tp' && pz.tp.has(raw)) cls.push('warn');
+      el.setAttribute('class', cls.join(' '));
+    });
+
+    const i0 = Math.max(0, k - 1);
+    const i1 = Math.min(sol.length - 1, i0 + 1);
+    const a = marks[i0] || 0;
+    const b = (marks[i1] != null ? marks[i1] : TOTAL);
+    const f = b > a ? Math.min(1, (t - a) / (b - a)) : 1;
+    const adj = Math.abs((sol[i0] % W) - (sol[i1] % W)) + Math.abs(Math.floor(sol[i0] / W) - Math.floor(sol[i1] / W)) === 1;
+    const ff = adj ? f : 0;
+    const ax = sol[i0] % W + 0.5, ay = Math.floor(sol[i0] / W) + 0.5;
+    const bx = sol[i1] % W + 0.5, by = Math.floor(sol[i1] / W) + 0.5;
+    penEl.setAttribute('cx', (ax + (bx - ax) * ff).toFixed(2));
+    penEl.setAttribute('cy', (ay + (by - ay) * ff).toFixed(2));
+    penEl.style.opacity = '1';
+
+    const tp = TIP[phase];
+    if (tipEl.textContent !== tp[0]) tipEl.textContent = tp[0];
+    tipEl.style.color = tp[1];
+  }
+
+  function loop(now) {
+    if (!st.on) return;
+    let t = (now - st.t0) % PERIOD;
+    if (!(t >= 0)) t = 0;
+    paint(t);
+    st.raf = requestAnimationFrame(loop);
+  }
+
+  paint(0);
+  btn.addEventListener('click', () => {
+    layer.classList.add('show');
+    st.on = true;
+    st.t0 = performance.now() - STEP;
+    if (st.raf) cancelAnimationFrame(st.raf);
+    st.raf = requestAnimationFrame(loop);
+  });
+  document.getElementById('demoReplay').addEventListener('click', () => { st.t0 = performance.now() - STEP; });
+  document.getElementById('demoClose').addEventListener('click', () => {
+    st.on = false;
+    layer.classList.remove('show');
+    if (st.raf) cancelAnimationFrame(st.raf);
+    st.raf = 0;
+  });
+})();
+</script>
+</body>
+</html>
+
+

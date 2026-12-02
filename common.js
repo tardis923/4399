@@ -478,6 +478,7 @@
       const raw = await fetchRawRows();
       const best = new Map();
       for (const x of raw) {
+        if (String((x.class_code || '').trim()) === '测试班') continue;   // 老师自测的不进榜
         const key = (x.class_code || '').trim() + '|' + x.player_name;
         const d = detailOf(x.detail);
         const row = {
@@ -556,38 +557,68 @@
     rows.sort(cmpRank);
     const prev = rankPanels.get(el.id);
     let tab = prev ? prev.tab : 'all';
-    if (tab !== 'all' && !rows.some(r => (r.code || '').trim() === tab)) tab = 'all';
+    if (tab === 'cls') { if (!String(CLASS_CODE || '').trim()) tab = 'all'; }
+    else if (tab !== 'all' && !rows.some(r => (r.code || '').trim() === tab)) tab = 'all';
     rankPanels.set(el.id, { rows, mask, pager: document.getElementById('rankPager'), page: 1, tab });
     paintRankTabs(rows);
     paintRank(el.id);
   }
+  // 当前标签对应的成绩（全校 / 本班）
   function tabRows(st) {
-    return (st.tab && st.tab !== 'all') ? st.rows.filter(r => (r.code || '').trim() === st.tab) : st.rows;
+    if (st.tab === 'cls') {
+      const c = String(CLASS_CODE || '').trim();
+      return st.rows.filter(r => (r.code || '').trim() === c);
+    }
+    return st.rows;
   }
-  const NATSORT = (a, b) => a.localeCompare(b, 'zh-Hans-CN', { numeric: true });
+  // 两个榜：全校榜 / 本班榜（专属链接带班级）
   function paintRankTabs(rows) {
     if (!rankTabsEl) return;
-    const codes = [...new Set(rows.map(r => (r.code || '').trim()).filter(Boolean))]
-      .filter(c => !CLASS_HIDDEN.includes(c)).sort(NATSORT);
-    const list = [...CLASS_LIST, ...codes.filter(c => !CLASS_LIST.includes(c))];
-    rankTabsEl.innerHTML = '<button data-tab="all"' + (rankTab === 'all' ? ' class="on"' : '') + '>全部班级</button>'
-      + list.map(c => '<button data-tab="' + esc(c) + '" class="'
-          + (rankTab === c ? 'on' : '') + (codes.includes(c) ? '' : 'empty')
-          + '">' + esc(c) + '</button>').join('');
+    const c = String(CLASS_CODE || '').trim();
+    rankTabsEl.innerHTML = '<button data-tab="all"' + (rankTab === 'all' ? ' class="on"' : '') + '>全校榜</button>'
+      + '<button data-tab="cls"' + (rankTab === 'cls' ? ' class="on"' : '') + (c ? '' : ' disabled')
+      + '>本班榜' + (c ? '（' + esc(c) + '）' : '') + '</button>';
+  }
+  // 本班榜：原「班级」那一栏让给全校名次，姓名退到第三栏
+  function swapCols(cols) {
+    const parts = String(cols || '').trim().split(/\s+/);
+    if (parts.length < 3) return cols;
+    const t = parts[1]; parts[1] = parts[2]; parts[2] = t;
+    return parts.join(' ');
   }
   function updateRankNote(prefix) {
     const st = rankPanels.get('rankList');
     if (!st) return;
     const n = tabRows(st).length;
+    const clsTab = (st.tab === 'cls');
     rankNoteEl.textContent = (prefix || '云端成绩') + ' · 共 ' + n + ' 条'
-      + (st.tab === 'all' ? '' : '（' + st.tab + ' 班）') + ' · ' + (cfg.rankNote || '每人只取最好一次');
+      + (clsTab ? '（' + String(CLASS_CODE || '').trim() + ' 班）' : '（全校）')
+      + ' · ' + (cfg.rankNote || '每人只取最好一次');
   }
   function paintRank(id) {
     const st = rankPanels.get(id);
     if (!st) return;
     const el = document.getElementById(id);
+    const clsTab = (st.tab === 'cls');
+    const clsName = String(CLASS_CODE || '').trim();
+    // 标题和表头跟着标签走：全校名次 / 本班名次
     const titleEl = document.querySelector('#boardLayer h3');
-    if (titleEl && id === 'rankList') titleEl.textContent = '排行榜 · ' + (st.tab && st.tab !== 'all' ? st.tab + ' 班' : '全部名次');
+    if (titleEl && id === 'rankList') {
+      titleEl.textContent = clsTab ? ('排行榜 · 本班名次 · ' + clsName) : '排行榜 · 全校名次';
+    }
+    if (rankHeadEl && cfg.rankHead && id === 'rankList') {
+      // 本班榜：表头 名次｜全校名次｜姓名｜…，列宽同步对调
+      const heads = cfg.rankHead.slice();
+      if (clsTab) { heads[1] = '全校名次'; heads[2] = '姓名'; }
+      rankHeadEl.innerHTML = heads.map(t => `<div>${t}</div>`).join('');
+      const cols = clsTab ? swapCols(cfg.rankCols) : cfg.rankCols;
+      if (cols) {
+        rankHeadEl.style.setProperty('--rank-cols', cols);
+        el.style.setProperty('--rank-cols', cols);
+      }
+      rankHeadEl.classList.toggle('cls', clsTab);
+      el.classList.toggle('cls', clsTab);
+    }
     const rows = tabRows(st);
     const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
     st.page = Math.min(Math.max(1, st.page), pages);
@@ -597,9 +628,17 @@
       return;
     }
     const start = (st.page - 1) * PAGE_SIZE;
+    // 全校名次：st.rows 本身就是排好的全校榜，位置即名次
+    const allPos = new Map(st.rows.map((x, i) => [x, i + 1]));
     el.innerHTML = rows.slice(start, start + PAGE_SIZE).map((r, k) => {
       const no = start + k + 1;
-      const cells = cfg.rankRow ? cfg.rankRow(r, no, st.mask) : '';
+      let cells = cfg.rankRow ? cfg.rankRow(r, no, st.mask) : '';
+      if (clsTab && id === 'rankList') {
+        // 本班榜不显示班级（都同班），那一格换成全校名次
+        cells = cells.replace(/\s*<div class="rank-class">[^<]*<\/div>/, '');
+        cells = cells.replace('<div class="rank-name">',
+          '<div class="rank-allno">全校第 ' + (allPos.get(r) || 0) + '</div><div class="rank-name">');
+      }
       return `<div class="rank-row">${cells}</div>`;
     }).join('');
     if (st.pager) {
@@ -643,7 +682,7 @@
     catch (e) { return []; }
   }
   function writeNames(a) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(a)); } catch (e) { } }
-  var ROSTER_EMBED = {"三（1）":["曹可馨","方宇航","冯蒙易","冯佩灵","韩嘉旭","胡海锋","胡浩铭","胡昕宇","黄沐阳","黄欣宇","江玉竹","曾楚轩","蒋东耀","黎明皓","李思雯","刘溪","刘雨曦","刘昱迪","潘嘉奕","潘诗怡","邱锦瀚","邱紫钰","陈紫怡","史涵麟","汤玉龙","汪以初","王浩睿","吴则勉","熊玺耀","严茹玉","杨佳玉","姚天佑","袁卿冉","程舒雯","占峻辰","张嘉毅","钟一玲","朱婧婕","王诗涵","赵婧彤","胡俊林","金歆恬","董宸浩","都柏楠","杜言蹊","范家乐","方沐尧","刘锦诚"],"三（2）":["王文涛","胡唯昆","钟婉晴","徐佳雯","董锦滨","张嘉乐","范君瑞","徐木海","刘圣强","冯子浩","汪炎彬","黄雨烽","余光祥","朱佳志","高彩权","万智轩","石任哲","汪皓宁","余乐轩","张宗旭","李璧霖","洪豫轩","郭丹尼","冯凯睿","叶圣淦","汪诗琪","张莹雪","江欣然","余晨妍","曹芷怡","张芯悦","程思颖","陈梓萱","张唯一","许婉萍","余诗曼","刘子妤","周林溪","曹凌嫣","赫若菱","范梓琳","杜林彤","吴琳桐","邵佳琪","汪之晟","万思琪"],"四（1）":["王雪","张宇皓","金筱晶","胡振宇","李建欢","王昱翔","叶志远","黄诗颖","程安俊","陈凯阳","余志文","邵逸晨","彭语芯","胡梓欣","王子诺","王可馨","江政宇","叶宇轩","童浩宇","郭陈一墨","宋哲熙","江欣璐","邵鸣权","孙皓轩","刘亦妮","梁逸帆","王子妤","李佳怡","吴悠","柳雨薇","肖忻怡","蒋月霖","张柯蕊","张涵睿","占梓豪","周瑞谦","詹瑾瑶","柳子墨","戴恩佐","鄢睿伊","洪成宇","余佑泽","陈乐之","王梓诺"],"四（2）":["陈逸轩","陈宇皓","杜芸汐","范语楠","韩俊旭","黄铭昊","金益辉","李匡羽","李祖俊","刘非凡","刘昭琳","马一顺","全佳彤","沈舒妍","盛书磊","汪孝贤","王辰硕","文新宇","吴烨辰","吴奕墨","熊朗财","徐佳怡","徐伟强","徐泽轩","杨丹青","叶辰夕","于泽辉","余凌睿","余学伟","余艺菲","余子荀","喻梓妍","张云菲","郑智璇","朱承浩","朱志凌","吴静瑶","查祖衡","徐诗诗","廖俊泽","邱晗陌"],"五（1）":["张琳琅","刘书玥","童艺","徐可","胡欧伊","曹振翔","张训榜","盛煜城","余润昇","曹懿歌","汪妮","欧阳靖雪","金安然","聂子轩","王博文","李诗谊","刘振昊","江晨昊","张学骞","李可欣","刘雨桐","曲冠杰","程月源","胡锦程","吴晨玉","杨晓杰","王家阳","宁璟天","张溢晨","江钰璐","项宇彤","陈怡岚","向馨晨","叶瑞雅","方斯可","周宇扬","汪梓涵","胡靖宇","廖苏航","叶芳琪","徐盛乐"],"五（2）":["陈羽菲","邱勇盛","邹诺希","林诗雨","王梓彤","刘文锦","吴艾丽","高紫荌","江依婷","喻梓萌","朱语嫣","钟婉莹","郑春钒","陈亦泽","曾海亿","刘圣雨","段子轩","段子昆","邹令航","郝若晴","余浩宇","张美琪","程语恬","戴铭杰","朱景辰","徐若熙","朱婧婵","冯雨嘉","叶世雅","刘骏熙","万浩丁","冯可馨","邱锦妍","徐宸轩","杨瑜萱","刘苏航","黄雨晴","汪紫蕊","徐雨欣","余佑涵","吴享振"],"六（1）":["余昊萱","韩蕙筠","喻俊尧","詹子玉","涂瑜熙","刘永诚","刘永信","吴静怡","韩思佳","汤梦琦","张晨馨","江子梦","叶欣阳","胡佳怡","徐若曦","邓语轩","余艾妮","阮宝毅","杨易可","吴文祥","彭哲瀚","周子祺","吕子康","董梓琛","任俊洁","陆一凡","梁梦瑶","高乐颜","史思敏","项子疆","朱雨麒","江青阳","马馨萍","周年瑞","钟梓洋","杨馨晨","王嘉钰","彭圣棋","段依晨","余雅君","张沁媛","冯唐启","程子腾","余晨雪","胡华睿","董梓豪","冯雨轩","曾思微","刘轩","余萌萌","单美琴","李雨晨","盛子怡","胡明慧","朱子成","汪欣阳","叶浩铭","徐琴","徐峻熙","朱宗伟","李宗远","洪子默","王熙诺","刘若曦"]};
+  var ROSTER_EMBED = {"三（1）":["曹可馨","方宇航","冯蒙易","冯佩灵","韩嘉旭","胡海锋","胡浩铭","胡昕宇","黄沐阳","黄欣宇","江玉竹","曾楚轩","蒋东耀","黎明皓","李思雯","刘溪","刘雨曦","刘昱迪","潘嘉奕","潘诗怡","邱锦瀚","邱紫钰","陈紫怡","史涵麟","汤玉龙","汪以初","王浩睿","吴则勉","熊玺耀","严茹玉","杨佳玉","姚天佑","袁卿冉","程舒雯","占峻辰","张嘉毅","钟一玲","朱婧婕","王诗涵","赵婧彤","胡俊林","金歆恬","董宸浩","都柏楠","杜言蹊","范家乐","方沐尧","刘锦诚"],"三（2）":["王文涛","胡唯昆","钟婉晴","徐佳雯","董锦滨","张嘉乐","范君瑞","徐木海","刘圣强","冯子浩","汪炎彬","黄雨烽","余光祥","朱佳志","高彩权","万智轩","石任哲","汪皓宁","余乐轩","张宗旭","李璧霖","洪豫轩","郭丹尼","冯凯睿","叶圣淦","汪诗琪","张莹雪","江欣然","余晨妍","曹芷怡","张芯悦","程思颖","陈梓萱","张唯一","许婉萍","余诗曼","刘子妤","周林溪","曹凌嫣","赫若菱","范梓琳","杜林彤","吴琳桐","邵佳琪","汪之晟","万思琪"],"四（1）":["王雪","张宇皓","金筱晶","胡振宇","李建欢","王昱翔","叶志远","黄诗颖","程安俊","陈凯阳","余志文","邵逸晨","彭语芯","胡梓欣","王子诺","王可馨","江政宇","叶宇轩","童浩宇","郭陈一墨","宋哲熙","江欣璐","邵鸣权","孙皓轩","刘亦妮","梁逸帆","王子妤","李佳怡","吴悠","柳雨薇","肖忻怡","蒋月霖","张柯蕊","张涵睿","占梓豪","周瑞谦","詹瑾瑶","柳子墨","戴恩佐","鄢睿伊","洪成宇","余佑泽","陈乐之","王梓诺"],"四（2）":["陈逸轩","陈宇皓","杜芸汐","范语楠","韩俊旭","黄铭昊","金益辉","李匡羽","李祖俊","刘非凡","刘昭琳","马一顺","全佳彤","沈舒妍","盛书磊","汪孝贤","王辰硕","文新宇","吴烨辰","吴奕墨","熊朗财","徐佳怡","徐伟强","徐泽轩","杨丹青","叶辰夕","于泽辉","余凌睿","余学伟","余艺菲","余子荀","喻梓妍","张云菲","郑智璇","朱承浩","朱志凌","吴静瑶","查祖衡","徐诗诗","廖俊泽","邱晗陌"],"五（1）":["张琳琅","刘书玥","童艺","徐可","胡欧伊","曹振翔","张训榜","盛煜城","余润昇","曹懿歌","汪妮","欧阳靖雪","金安然","聂子轩","王博文","李诗谊","刘振昊","江晨昊","张学骞","李可欣","刘雨桐","曲冠杰","程月源","胡锦程","吴晨玉","杨晓杰","王家阳","宁璟天","张溢晨","江钰璐","项宇彤","陈怡岚","向馨晨","叶瑞雅","方斯可","周宇扬","汪梓涵","胡靖宇","廖苏航","叶芳琪","徐盛乐"],"五（2）":["陈羽菲","邱勇盛","邹诺希","林诗雨","王梓彤","刘文锦","吴艾丽","高紫荌","江依婷","喻梓萌","朱语嫣","钟婉莹","郑春钒","陈亦泽","曾海亿","刘圣雨","段子轩","段子昆","邹令航","郝若晴","余浩宇","张美琪","程语恬","戴铭杰","朱景辰","徐若熙","朱婧婵","冯雨嘉","叶世雅","刘骏熙","万浩丁","冯可馨","邱锦妍","徐宸轩","杨瑜萱","刘苏航","黄雨晴","汪紫蕊","徐雨欣","余佑涵","吴享振"],"六（1）":["余昊萱","韩蕙筠","喻俊尧","詹子玉","涂瑜熙","刘永诚","刘永信","吴静怡","韩思佳","汤梦琦","张晨馨","江子梦","叶欣阳","胡佳怡","徐若曦","邓语轩","余艾妮","阮宝毅","杨易可","吴文祥","彭哲瀚","周子祺","吕子康","董梓琛","任俊洁","陆一凡","梁梦瑶","高乐颜","史思敏","项子疆","朱雨麒","江青阳","马馨萍","周年瑞","钟梓洋","杨馨晨","王嘉钰","彭圣棋","段依晨","余雅君","张沁媛","冯唐启","程子腾","余晨雪","胡华睿","董梓豪","冯雨轩","曾思微","刘轩","余萌萌","单美琴","李雨晨","盛子怡","胡明慧","朱子成","汪欣阳","叶浩铭","徐琴","徐峻熙","朱宗伟","李宗远","洪子默","王熙诺","刘若曦"],"vip":["赵老师"]};
   function normCls(s){
     return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase()
       .replace(/（/g, '(').replace(/）/g, ')').replace(/班$/, '');
@@ -667,7 +706,8 @@
       window.__ROSTER_ERR = 'net';
       if (location.protocol === 'file:') {        // 双击本地文件打开时，浏览器不许读 roster.json，用页面内置预览名单
         const em = cleanList(pickRoster(ROSTER_EMBED, CLASS_CODE)).slice(0, 120);
-        if (em.length) writeNames(em);
+        if (em.length) { writeNames(em); window.__ROSTER_ERR = ''; }
+        else { writeNames([]); window.__ROSTER_ERR = 'no-class'; }   // 内置名单没这个班：别让本机旧名字顶上来
       }
       return;
     }
@@ -833,6 +873,15 @@
     document.title = cfg.title + ' · ' + (CLASS_CODE ? CLASS_CODE + ' 班' : PLAYER_N + ' 人同屏');
     const classTag = document.getElementById('classTag');
     if (classTag) classTag.textContent = CLASS_CODE ? ' · ' + CLASS_CODE + ' 班' : '';
+    // 本班榜「全校名次」的样式与表头对齐（所有游戏页共用一份）
+    if (!document.getElementById('rankClsStyle')) {
+      const stl = document.createElement('style');
+      stl.id = 'rankClsStyle';
+      stl.textContent = '.rank-allno{font-size:14px;font-weight:700;color:#9fb0d8;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;}'
+        + '.rank-head.cls div:nth-child(2){text-align:center;}'
+        + '.rank-head.cls div:nth-child(3){text-align:left;padding-left:0;}';
+      document.head.appendChild(stl);
+    }
     if (rankHeadEl && cfg.rankHead) {
       rankHeadEl.innerHTML = cfg.rankHead.map(t => `<div>${t}</div>`).join('');
       if (cfg.rankCols) rankHeadEl.style.setProperty('--rank-cols', cfg.rankCols);

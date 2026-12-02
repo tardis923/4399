@@ -88,7 +88,7 @@
   </header>
   <main id="boards"></main>
   <footer>
-    <span class="hint">每个人的节奏完全一样 · 地鼠 +10 · 敲到兔子 −10</span>
+    <span class="hint">地鼠 +10 · 兔子 −10 · 一只手一次，隔 0.15 秒才算第二下</span>
     <div id="board-list"></div>
     <span class="hint">空格 = 全员同时就位 · 刷新页面 = 换一套题目</span>
   </footer>
@@ -161,6 +161,28 @@
 
   let schedules = null;     // 三关的事件时间表，各座位共用 → 难度完全一致
 
+  // ---- 防多指刷分 ----
+  // 两块保护：① 同一块盘同一时刻只认一根手指；② 每次有效命中后 100ms 内不再认第二下
+  const HIT_GAP = 150;      // 两次有效命中的最小间隔（毫秒）
+  const FINGER_TTL = 600;   // 手指按住超过这个时长就当作抬起（防止漏掉 pointerup 卡死）
+
+  function takeFinger(p, id) {
+    const now = performance.now();
+    if (!p.fingers) p.fingers = new Map();
+    p.fingers.forEach((t, k) => { if (now - t > FINGER_TTL) p.fingers.delete(k); });
+    if (p.fingers.has(id)) { p.fingers.set(id, now); return true; }   // 同一根手指重按
+    if (p.fingers.size > 0) return false;                             // 已经有别的手指按在这块盘上
+    p.fingers.set(id, now);
+    return true;
+  }
+
+  function releaseFinger(id) {
+    const ps = (Shell.app && Shell.app.players) || [];
+    ps.forEach(p => { if (p.fingers) p.fingers.delete(id); });
+  }
+  window.addEventListener('pointerup', e => releaseFinger(e.pointerId), true);
+  window.addEventListener('pointercancel', e => releaseFinger(e.pointerId), true);
+
   function buildEvents(ci, seed) {
     const rng = Shell.mulberry32(seed);
     const out = [];
@@ -196,6 +218,9 @@
     p.pending = [];
     p.evIdx = 0;
     p.round = k;
+    p.fingers = new Map();
+    p.lastHitT = -1e9;
+    p.blocked = 0;
     p.boardEl.style.gridTemplateColumns = `repeat(${n},1fr)`;
     p.boardEl.innerHTML = '';
     const frag = document.createDocumentFragment();
@@ -203,7 +228,11 @@
       const d = document.createElement('div');
       d.className = 'wh-hole';
       d.innerHTML = '<div class="wh-beast"></div>';
-      d.addEventListener('pointerdown', e => { e.preventDefault(); hitCell(p, i); });
+      d.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (!takeFinger(p, e.pointerId)) { p.blocked++; return; }   // 第二根手指，不算
+        hitCell(p, i);
+      });
       frag.appendChild(d);
       p.cells.push({ el: d, beast: d.querySelector('.wh-beast') });
     }
@@ -266,6 +295,9 @@
     if (!Shell.isPlaying() || p.finished || p.roundEnded) return;
     const a = p.active.get(idx);
     if (!a) return;                                  // 敲空地不扣分，避免误触惩罚
+    const now = performance.now();
+    if (now - (p.lastHitT || -1e9) < HIT_GAP) { p.blocked++; return; }  // 太快，这一下不算
+    p.lastHitT = now;
     const c = p.cells[idx];
     c.el.classList.add('hit');
     if (a.bad) {
@@ -380,7 +412,7 @@
 
     rankRow: (r, no, mask) => `
       <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
-      <div class="rank-name"><span class="nm">${Shell.esc(mask ? Shell.maskName(r.name) : r.name)}</span>${mask ? '' : Shell.teacherTag(r.name, no)}</div>
+      <div class="rank-name"><span class="nm">${Shell.esc(mask ? Shell.maskName(r.name) : r.name)}</span>${mask ? '' : Shell.teacherTag(r.name, r.allNo || no)}</div>
       <div class="rank-class">${Shell.esc(r.cls)}</div>
       <div class="rank-time">${r.score} 分</div>
       <div class="rank-miss">${r.hit == null ? '—' : r.hit}</div>

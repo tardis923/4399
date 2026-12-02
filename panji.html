@@ -418,11 +418,11 @@ const TAUNT_LOSE = [
   '我还没有发挥全部实力~'
 ];
 const TAUNT_WIN = ['还是老师稳', '第一名，无可争议', '同学们，学着点', '宝刀未老', '这榜我先霸着', '同学们，努努力呀'];
+// 赵老师的名次表情：全校第 1 大笑，第 2 生气，其余哭
 function teacherTag(name, rank) {
   if (String(name || '').trim() !== TEACHER_NAME) return '';
-  const list = rank === 1 ? TAUNT_WIN : TAUNT_LOSE;
-  const text = list[(TAUNT_ROUND + rank) % list.length];
-  return '<span class="taunt ' + (rank === 1 ? 'win' : 'lose') + '">' + text + '</span>';
+  const face = rank === 1 ? '😄' : (rank === 2 ? '😠' : '😭');
+  return '<span style="font-size:20px;margin-left:6px;vertical-align:middle">' + face + '</span>';
 }
 function fmt(ms) {
   const t = Math.max(0, ms) / 1000;
@@ -1563,8 +1563,9 @@ function paintRank(id) {
     return `
     <div class="rank-row">
       <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
-      ${third}
-      <div class="rank-name"><span class="nm">${esc(st.mask ? maskName(r.name) : r.name)}</span>${st.mask ? '' : teacherTag(r.name, no)}</div>
+      ${(clsTab && id === 'rankList') ? third : ''}
+      <div class="rank-name"><span class="nm">${esc(st.mask ? maskName(r.name) : r.name)}</span>${st.mask ? '' : teacherTag(r.name, allPos.get(r) || no)}</div>
+      ${(clsTab && id === 'rankList') ? '' : third}
       <div class="rank-clear">${r.rounds} 关</div>
       <div class="rank-runs">${r.runs || 1} 次</div>
       <div class="rank-time">${fmtPrecise(r.ms)}</div>

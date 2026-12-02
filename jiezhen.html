@@ -1643,12 +1643,11 @@ const TAUNT_WIN = [
   '这榜我先霸着',
   '同学们，努努力呀'
 ];
+// 赵老师的名次表情：全校第 1 大笑，第 2 生气，其余哭
 function teacherTag(name, rank, seed) {
   if (String(name || '').trim() !== TEACHER_NAME) return '';
-  const list = rank === 1 ? TAUNT_WIN : TAUNT_LOSE;
-  // 每次刷新页面换一句：用 sessionStorage 计数，同一页面内重绘不变
-  const text = list[(TAUNT_ROUND + rank) % list.length];
-  return `<span class="taunt ${rank === 1 ? 'win' : 'lose'}">${text}</span>`;
+  const face = rank === 1 ? '😄' : (rank === 2 ? '😠' : '😭');
+  return `<span style="font-size:20px;margin-left:6px;vertical-align:middle">${face}</span>`;
 }
 function dateFull(s) {
   const d = new Date(s);
@@ -2018,8 +2017,9 @@ function paintRank(id) {
     return `
     <div class="rank-row">
       <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
-      ${third}
-      <div class="rank-name"><span class="nm">${esc(shown)}</span>${st.mask ? '' : teacherTag(r.player_name, no, r.created_at)}</div>
+      ${(clsTab && id === 'rankList') ? third : ''}
+      <div class="rank-name"><span class="nm">${esc(shown)}</span>${st.mask ? '' : teacherTag(r.player_name, allPos.get(r) || no, r.created_at)}</div>
+      ${(clsTab && id === 'rankList') ? '' : third}
       <div class="rank-clear">${r.rounds_total || ROUNDS.length} 关</div>
       <div class="rank-runs">${r.runs || 1} 次</div>
       <div class="rank-time">${fmtPrecise(r.total_ms)}</div>

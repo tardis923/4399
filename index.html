@@ -1336,11 +1336,16 @@ function paintBox(box, g, list, emptyText){
   }
   rowsEl.innerHTML = list.slice(0, RANK_ROWS).map((r, i) => {
     const isTeacher = String(r.name || '').trim() === '赵老师';   // 机器人挂的名字：整行标红，姓名不遮掩
+    // 赵老师按全校名次给表情：第 1 大笑，第 2 生气，其余哭
+    const tRank = (box.dataset.mode === 'cls' && r.allRank) ? r.allRank : (i + 1);
+    const face = isTeacher
+      ? ('<span style="font-size:18px;margin-left:4px">' + (tRank === 1 ? '😄' : (tRank === 2 ? '😠' : '😭')) + '</span>')
+      : '';
     return `
     <div class="rbrow${isTeacher ? ' teacher' : ''}">
       <span class="n${i < 3 ? ' top' : ''}">${i + 1}</span>
       ${(box.dataset.mode === 'cls' && r.allRank) ? '<span class="ar">全校第 ' + r.allRank + '</span>' : ''}
-      <span class="nm">${isTeacher ? '赵老师' : maskName(r.name)}</span>
+      <span class="nm">${isTeacher ? '赵老师' + face : maskName(r.name)}</span>
       <span class="cl">${r.cls || ''}</span>
     </div>`;
   }).join('');

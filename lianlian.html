@@ -628,7 +628,7 @@
 
     rankRow: (r, no, mask) => `
       <div class="rank-no${no <= 3 ? ' top' + (no - 1) : ''}">${no}</div>
-      <div class="rank-name"><span class="nm">${Shell.esc(mask ? Shell.maskName(r.name) : r.name)}</span>${mask ? '' : Shell.teacherTag(r.name, no)}</div>
+      <div class="rank-name"><span class="nm">${Shell.esc(mask ? Shell.maskName(r.name) : r.name)}</span>${mask ? '' : Shell.teacherTag(r.name, r.allNo || no)}</div>
       <div class="rank-class">${Shell.esc(r.cls)}</div>
       <div class="rank-rounds">${r.rounds || '—'} 关</div>
       <div class="rank-miss">${r.hit == null ? '—' : r.hit + ' 对'}</div>

@@ -632,6 +632,7 @@
     const allPos = new Map(st.rows.map((x, i) => [x, i + 1]));
     el.innerHTML = rows.slice(start, start + PAGE_SIZE).map((r, k) => {
       const no = start + k + 1;
+      r.allNo = allPos.get(r) || no;   // 赵老师表情按全校名次判定
       let cells = cfg.rankRow ? cfg.rankRow(r, no, st.mask) : '';
       if (clsTab && id === 'rankList') {
         // 本班榜不显示班级（都同班），那一格换成全校名次

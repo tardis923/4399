@@ -38,11 +38,15 @@
     0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px); filter:brightness(.55)}
     60%{transform:translateX(5px); filter:brightness(.55)}
   }
-  /* HUD */
+  /* HUD：分数和倒计时在上，规则条放在最下面（紧贴棋盘上方），字号放大一档 */
+  .st-hud{ order:1; }
+  .st-timer{ order:2; }
+  .st-rule{ order:3; }
   .st-rule{
-    font-size:clamp(18px,2.5vh,26px); font-weight:900; letter-spacing:1px;
-    padding:4px 16px; border-radius:12px; white-space:nowrap;
-    color:#9fe8ff; background:#17365399; border:1px solid #3c7fa8; text-shadow:0 2px 10px #0009;
+    font-size:clamp(24px,3.8vh,40px); font-weight:900; letter-spacing:1px;
+    padding:10px 18px; border-radius:14px; white-space:nowrap; max-width:100%;
+    color:#9fe8ff; background:#17365399; border:2px solid #3c7fa8; text-shadow:0 2px 10px #0009;
+    box-shadow:0 6px 18px #0008;
   }
   .st-rule.ink{ color:#9fe8ff; background:#17365399; border-color:#3c7fa8; }
   .st-rule.word{ color:#ffd98a; background:#4a361199; border-color:#a5823c; }
@@ -133,17 +137,17 @@
     { k: '灰', c: '#c8d3e8', d: '#5b6a86' }
   ];
 
-  // 三关：先按“字的颜色”，再按“字写的颜色”，最后规则交替
+  // 三关：先按“字的颜色”，再按“这个颜色名”，最后两套规则每题交替
   const CFG = [
     { ms: 45000, rule: 'ink',  conflict: 1.0 },   // 第 1 关：全是冲突题，按字色
     { ms: 45000, rule: 'word', conflict: 0.65 },  // 第 2 关：按字义，混入 35% 一致题
     { ms: 45000, rule: 'mix',  conflict: 1.0 }    // 第 3 关：规则每题切换
   ];
   const PLAN_LEN = 90;
-  const RULE_TEXT = { ink: '点【字的颜色】', word: '点【字的颜色】还是字的意思？' };
+  const RULE_TEXT = { ink: '点【字的颜色】', word: '点【这个颜色名】' };
   const RULE_LABEL = {
     ink: '点【字的颜色】',
-    word: '点【字写的颜色】'
+    word: '点【这个颜色名】'
   };
 
   let plans = null;      // 三人…四人共用的题目结构表（题型/规则序列一致 → 难度一致）
@@ -249,8 +253,6 @@
     p.qIdx = 0;
     p.plan = plans[k];
     p.lastLeft = -1; p.lastScore = -1; p.lastHit = -1;
-    const tip = q(p, '.stage-tip');
-    if (tip) tip.textContent = k === 0 ? '看清楚字的颜色，别念字' : k === 1 ? '规则换了：看字的意思' : '规则每题都变，看清提示条';
     nextQuestion(p);
     paintHud(p);
   }
@@ -282,8 +284,7 @@
     stageHtml: () => `
       <div class="st-rule ink" data-rule="ink">${RULE_LABEL.ink}</div>
       <div class="st-hud"><b class="st-score">0</b>分</div>
-      <div class="st-timer">剩余 <b class="st-remain">45</b> 秒 · 答对 <span class="st-hit">0</span></div>
-      <div class="stage-tip">看清楚字的颜色，别念字</div>`,
+      <div class="st-timer">剩余 <b class="st-remain">45</b> 秒 · 答对 <span class="st-hit">0</span></div>`,
 
     boardHtml: () => `
       <div class="st-card"><div class="st-word">准备</div></div>
@@ -296,15 +297,24 @@
     fit: p => {
       const wrap = p.panel.querySelector('.boardwrap');
       const w = wrap.clientWidth, h = wrap.clientHeight;
-      const coverH = 74;
-      const hudH = Math.round(Math.min(258, Math.max(206, h * 0.26)));
+      const hudH = Math.round(Math.min(322, Math.max(244, h * 0.31)));
       p.stage.style.height = hudH + 'px';
       const bw = w - 8;
-      const bh = Math.max(210, h - hudH - coverH);
+      const avail = h - hudH - 8 - 12;
+      // 色块做成接近正方形（宽由面板决定），棋盘再整体贴底，低年级够得着
+      const gapPx = Math.max(7, Math.min(11, Math.round(h * 0.0107)));
+      const cellW = (bw - 2 * gapPx) / 3;
+      const gridSquare = 3 * cellW + 2 * gapPx;
+      const bh = Math.max(240, Math.min(avail, Math.round(gridSquare / 0.73)));
+      const bottomGap = 12;                                // 离面板底边 12px，跟其它几个游戏一致
       p.boardEl.style.width = bw + 'px';
       p.boardEl.style.height = bh + 'px';
-      p.boardEl.style.marginBottom = coverH + 'px';
+      p.boardEl.style.marginBottom = bottomGap + 'px';
       p.boardEl.style.setProperty('--st-fs', Math.round(Math.min(bh * 0.30, bw * 0.28)) + 'px');
+      // 准备按钮压在棋盘正中（按实际位置算，别让它跑到规则条上）
+      const wrapR = wrap.getBoundingClientRect(), br = p.boardEl.getBoundingClientRect();
+      const gapToBottom = Math.round(wrapR.bottom - br.bottom);
+      p.cover.style.bottom = Math.max(6, Math.round(gapToBottom + br.height / 2 - 34)) + 'px';
       p.optEls = [...p.boardEl.querySelectorAll('.st-opt')];
       p.optEls.forEach(el => {
         if (el.dataset.bound) return;
@@ -347,8 +357,6 @@
       });
       p.lastLeft = -1; p.lastScore = -1; p.lastHit = -1;
       paintHud(p);
-      const tip = q(p, '.stage-tip');
-      if (tip) tip.textContent = '看清楚字的颜色，别念字';
     },
 
     finishInfo: p => ({
@@ -389,9 +397,9 @@
         card.style.boxShadow = '';
         const k = ((step - 1) % 4 + 4) % 4;
         const pat = [
-          { w: '红', ink: '#35a8ff', tip: '这个字写的是「红」，但它是蓝色写的 —— 别念字，看颜色', lit: null },
+          { w: '红', ink: '#35a8ff', tip: '这个字写的是「红」，可它是蓝色写的 —— 别念字，看颜色', lit: null },
           { w: '红', ink: '#35a8ff', tip: '规则：点【字的颜色】→ 所以要按蓝块', lit: '蓝' },
-          { w: '绿', ink: '#ffd23f', tip: '规则变了：点【字写的颜色】→ 这个字写的是「绿」，按绿块', lit: '绿' },
+          { w: '绿', ink: '#ffd23f', tip: '规则换了：点【这个颜色名】→ 字是「绿」，按绿块', lit: '绿' },
           { w: '绿', ink: '#ffd23f', tip: '规则每题换一次，先看清上面的提示条再下手', lit: null }
         ][k];
         word.textContent = pat.w;

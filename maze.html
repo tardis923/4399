@@ -35,6 +35,11 @@
     box-shadow:0 0 0 3px rgba(255,255,255,.94), 0 0 18px 5px rgba(60,229,142,.55), 0 6px 12px rgba(0,0,0,.5);
     animation:mzBob 1.05s ease-in-out infinite alternate;
   }
+  /* 迷雾：没走到、又不在视野里的格子看不见墙，只能摸过去；留一层暗格线让人看得出还有地盘 */
+  .mz-cell.fog{ background:#0a1120 !important; box-shadow:inset 0 0 0 1px #16203b !important; }
+  .mz-cell.fog::before, .mz-cell.fog::after{ display:none !important; }
+  .mz-cell.fog .tag{ opacity:0 !important; }
+  .mz-cell.fog{ border-color:#111a2e !important; }
   @keyframes mzBob{
     from{ transform:translateY(-9%) scale(.95); }
     to{ transform:translateY(9%) scale(1.05); }
@@ -97,8 +102,10 @@
 (function () {
   'use strict';
 
-  // 三关：7×7 → 9×9 → 11×11，都是走到右下角的「终」
-  const ROUNDS = [{ n: 9, minLen: 46 }, { n: 11, minLen: 64 }, { n: 13, minLen: 88 }];
+  // 三关：11×11 → 15×15，走到右下角的「终」；视野一关比一关小（迷雾）
+  const ROUNDS = [{ n: 11, minLen: 60, sight: 4, tip: '看得见的地方有限 · 走过的地方会亮着' },
+                  { n: 13, minLen: 84, sight: 3, tip: '迷宫变大了 · 视野也缩小了一圈' },
+                  { n: 15, minLen: 108, sight: 2, tip: '只剩身边一圈能看见 · 记住走过的路' }];
   const WALL = '2.5px solid #6d93c9';
   const NO_WALL = '2.5px solid transparent';
 
@@ -219,6 +226,7 @@
     const n = ROUNDS[p.round].n;
     p.n = n;
     const mz = p.maze;
+    p.seen = new Set();
     p.boardEl.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
     p.boardEl.style.gridTemplateRows = 'repeat(' + n + ',1fr)';
     p.boardEl.innerHTML = '';
@@ -243,7 +251,28 @@
     }
     p.boardEl.appendChild(frag);
     p.pos = [0, 0];
+    p.seen.add(0);
     p.cellEls[0][0].classList.add('cur', 'on');
+    paintSight(p);
+  }
+
+  // 迷雾：只露出身边 sight 圈内、走过的地方、以及起点和终点，别的都看不见
+  function paintSight(p) {
+    if (!p.cellEls) return;
+    const n = p.n, R = (ROUNDS[p.round] && ROUNDS[p.round].sight) || 4;
+    const pr = p.pos ? p.pos[0] : 0, pc = p.pos ? p.pos[1] : 0;
+    for (let r = 0; r < n; r++) {
+      const row = p.cellEls[r];
+      if (!row) continue;
+      for (let c = 0; c < n; c++) {
+        const el = row[c];
+        if (!el) continue;
+        const walked = p.seen && p.seen.has(r * 100 + c);
+        const near = Math.abs(r - pr) <= R && Math.abs(c - pc) <= R;
+        const isEnds = (r === 0 && c === 0) || (r === n - 1 && c === n - 1);
+        el.classList.toggle('fog', !walked && !near && !isEnds);
+      }
+    }
   }
 
   function paintHud(p) {
@@ -272,18 +301,38 @@
     p.cellEls[cr][cc].classList.remove('cur');
     p.cellEls[cr][cc].classList.add('on');
     p.pos = [r, c];
+    p.seen.add(r * 100 + c);
     p.steps++;
     const el = p.cellEls[r][c];
     el.classList.add('on', 'cur');
+    paintSight(p);
     paintHud(p);
     if (r === n - 1 && c === n - 1) endRound(p);
+  }
+
+  // 拖动经过：相邻就走；同行/同列一路推进（手指滑太快跳过几格也能走）
+  function dragTo(p, r, c) {
+    if (!Shell.isPlaying() || p.finished || p.roundDone) return;
+    let guard = 0;
+    while (guard++ < 60) {
+      const cr = p.pos[0], cc = p.pos[1];
+      if (r === cr && c === cc) return;
+      if (Math.abs(r - cr) + Math.abs(c - cc) === 1) { move(p, r, c); return; }
+      if (r === cr) move(p, cr, cc + (c > cc ? 1 : -1));
+      else if (c === cc) move(p, cr + (r > cr ? 1 : -1), cc);
+      else return;
+      if (p.roundDone) return;
+      if (p.pos[0] === cr && p.pos[1] === cc) return;   // 撞墙走不动，停下来
+    }
   }
 
   function backToStart(p) {
     if (!Shell.isPlaying() || p.finished || p.roundDone) return;
     p.cellEls.forEach(row => row.forEach(el => el.classList.remove('cur', 'on')));
     p.pos = [0, 0];
+    p.seen = new Set([0]);
     p.cellEls[0][0].classList.add('cur', 'on');
+    paintSight(p);
   }
 
   function startRound(p, k) {
@@ -294,7 +343,7 @@
     p.lastSteps = -1;
     paintHud(p);
     const tip = q(p, '.stage-tip');
-    if (tip) tip.textContent = k === 0 ? '点相邻的格子走，撞墙走不动' : k === 1 ? '迷宫变大了，路口更多' : '最难一关，注意死胡同';
+    if (tip) tip.textContent = k === 0 ? ROUNDS[0].tip : (k === 1 ? ROUNDS[1].tip : ROUNDS[2].tip);
   }
 
   function endRound(p) {
@@ -310,7 +359,7 @@
   Shell.init({
     game: 'maze',
     title: '迷宫走线',
-    subtitle: '3 关 · 9×9 → 13×13 · 走到「终」算过关',
+    subtitle: '3 关 · 11×11 → 15×15 · 迷雾视野越走越小',
     rounds: 3,
     metric: 'time',
     boardClass: 'mz-board',
@@ -331,13 +380,16 @@
     fit: p => {
       const wrap = p.panel.querySelector('.boardwrap');
       const w = wrap.clientWidth, h = wrap.clientHeight;
-      const coverH = 74;
-      const side = Math.max(170, Math.min(w - 8, h - 200 - coverH));
+      const btnH = 74;
+      // 迷宫往上抬一点，别贴着屏幕最下沿
+      const side = Math.max(170, Math.min(w - 8, h - 150 - btnH));
+      const bottomGap = Math.max(10, Math.round((h - side) * 0.42));
       p.boardEl.style.width = side + 'px';
       p.boardEl.style.height = side + 'px';
-      p.boardEl.style.marginBottom = coverH + 'px';
+      p.boardEl.style.marginBottom = bottomGap + 'px';
       // stage 占满棋盘以上的整块，内容垂直均分，避免中间空一大片
-      p.stage.style.height = Math.max(150, h - side - coverH - 8) + 'px';
+      p.stage.style.height = Math.max(150, h - side - bottomGap) + 'px';
+      p.cover.style.bottom = Math.round(bottomGap + (side - btnH) / 2) + 'px';
       p.side = side;
       if (!p.bound) {
         p.bound = true;
@@ -347,7 +399,7 @@
           const n = p.n || 7;
           const c = Math.floor((e.clientX - rect.left) / (rect.width / n));
           const r = Math.floor((e.clientY - rect.top) / (rect.height / n));
-          move(p, r, c);
+          dragTo(p, r, c);
         };
         p.boardEl.addEventListener('pointerdown', e => {
           e.preventDefault();
@@ -384,7 +436,7 @@
       paintHud(p);
       if (p.timeEl) p.timeEl.textContent = '00:00.0';
       const tip = q(p, '.stage-tip');
-      if (tip) tip.textContent = '点相邻的格子走，别撞墙';
+      if (tip) tip.textContent = '按住拖过相邻的格子，撞墙走不动';
     },
 
     finishInfo: p => ({

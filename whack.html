@@ -126,11 +126,9 @@
 (function () {
   'use strict';
 
-  // 三关：3×3 → 4×4 → 5×5，每关 60 秒
+  // 一关定胜负：6×6 的草地，60 秒
   const CFG = [
-    { n: 3, ms: 60000, gap: 800, life: 1000 },
-    { n: 4, ms: 60000, gap: 700, life: 900 },
-    { n: 5, ms: 60000, gap: 620, life: 850 }
+    { n: 6, ms: 60000, gap: 560, life: 820 }
   ];
   const BAD_RATE = 0.22;          // 兔子的比例
   const MOLE = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
@@ -159,7 +157,7 @@
     <ellipse cx="50" cy="73" rx="5.2" ry="3.8" fill="#ff9ab5"/>
   </svg>`;
 
-  let schedules = null;     // 三关的事件时间表，各座位共用 → 难度完全一致
+  let schedules = null;     // 本局的事件时间表，各座位共用 → 难度完全一致
 
   // ---- 防多指刷分 ----
   // 两块保护：① 同一块盘同一时刻只认一根手指；② 每次有效命中后 100ms 内不再认第二下
@@ -339,18 +337,18 @@
   Shell.init({
     game: 'whack',
     title: '打地鼠',
-    subtitle: '3 关 · 3×3 → 4×4 → 5×5 · 每关 60 秒',
-    rounds: 3,
+    subtitle: '1 关 · 6×6 草地 · 60 秒',
+    rounds: 1,
     metric: 'score',
     boardClass: 'wh-board',
     readyTip: '先选姓名，再点草地上的「点击准备」',
-    listEmpty: '三关打完显示本局名次',
+    listEmpty: '60 秒打完显示本局名次',
     rankNote: '每人只取最高分一次',
     rankHead: ['名次', '姓名', '班级', '得分', '命中', '敲错', '日期'],
     rankCols: '46px 1fr 92px 96px 78px 78px 158px',
 
     stageHtml: () => `
-      <div class="stage-info"><div class="round-label">第 1/3 关</div></div>
+      <div class="stage-info"><div class="round-label">第 1/1 关</div></div>
       <div class="wh-big"><span class="wh-score-num">0</span><i>分</i></div>
       <div class="wh-timer">剩余 <b class="wh-remain">60</b> 秒</div>
       <div class="stage-tip">地鼠冒头就敲 · 兔子别碰</div>`,
@@ -361,14 +359,17 @@
     fit: p => {
       const wrap = p.panel.querySelector('.boardwrap');
       const w = wrap.clientWidth, h = wrap.clientHeight;
-      const coverH = 74;
-      const s = Math.max(150, Math.min(w - 6, h - coverH - 150));
+      const btnH = 74;
+      // 草地棋盘贴面板底部（置底），只留一点边距；上方整片留给分数/倒计时
+      const bottomGap = 12;
+      const s = Math.max(150, Math.min(w - 6, h - 150 - bottomGap));
       p.boardEl.style.width = s + 'px';
       p.boardEl.style.height = s + 'px';
-      p.boardEl.style.marginBottom = '10px';
+      p.boardEl.style.marginBottom = bottomGap + 'px';
       p.boardEl.style.gap = Math.max(5, Math.round(s / (p.n || 3) * 0.09)) + 'px';
-      p.stage.style.height = Math.max(0, h - s - coverH) + 'px';
-      p.cover.style.bottom = (s + 10) + 'px';
+      p.stage.style.height = Math.max(120, h - s - bottomGap) + 'px';
+      // 准备按钮压在棋盘正中（棋盘模糊时正好在中间），不再挂到棋盘上边
+      p.cover.style.bottom = Math.round(bottomGap + (s - btnH) / 2) + 'px';
       p.boardSide = s;
     },
 

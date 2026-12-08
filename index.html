@@ -456,6 +456,12 @@
   .cab-picks .pick:hover{ color:#fff; border-color:var(--cyan); transform:translateY(-2px);
     box-shadow:0 0 18px rgba(46,230,255,.45), inset 0 1px 0 #ffffff33; }
   .cab-picks .pick:active{ transform:translateY(0) scale(.97); }
+  /* 该机台不支持的人数（比如方向键的盘最多 3 人） */
+  .cab-picks .pick.off, .cab-picks .pick[disabled]{
+    cursor:not-allowed; color:#5b6a8c; background:linear-gradient(180deg,#161d2e,#101623);
+    border-color:#2a3550; box-shadow:none; opacity:.75;
+  }
+  .cab-picks .pick.off:hover, .cab-picks .pick[disabled]:hover{ transform:none; color:#5b6a8c; border-color:#2a3550; box-shadow:none; }
   /* 选中的就是主按钮的样子（只标记，不跳转） */
   .cab-picks .pick.on{
     color:#03121d; background:linear-gradient(180deg,#b6f6ff,var(--cyan));
@@ -667,8 +673,8 @@ const GAMES = [
   },
   {
     id: 'whack', title: '打地鼠', en: 'WHACK-A-MOLE', color: '#5ce08a', crgb: '92,224,138',
-    tag: '反应力', desc: '地鼠冒头就敲，兔子千万别碰。三关 3×3 → 5×5，每关 60 秒，谁分高谁赢。',
-    href: 'whack.html', art: 'wh', rounds: 3, metric: 'score', strip: true,
+    tag: '反应力', desc: '地鼠冒头就敲，兔子千万别碰。一关 6×6 的草地，60 秒，谁分高谁赢。',
+    href: 'whack.html', art: 'wh', rounds: 1, metric: 'score', strip: true,
     icon: `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
       <rect width="100" height="100" fill="#123322"/>
       <ellipse cx="50" cy="76" rx="30" ry="12" fill="#07130d"/>
@@ -707,8 +713,8 @@ const GAMES = [
   },
   {
     id: 'panji', title: '哈密顿路径', en: 'HAMILTON PATH', color: '#6f8cff', crgb: '111,140,255',
-    tag: '路线规划', desc: '按住「起」沿相邻格拖过去，点亮所有格子：红格不能踩、紫格同号成对传送、绿格留给最后。八关盘面横竖换着来、缺角各不相同，难度一样。',
-    href: 'panji.html', art: 'pj', rounds: 8, strip: true,
+    tag: '路线规划', desc: '用上下左右键控制小人一格一格走，把整张盘走满：红格是墙不能踩、紫格同号成对传送、绿格留到最后、走回走过的格子本关从头来。八关盘面横竖换着来，最多 3 人同屏。',
+    href: 'panji.html', art: 'pj', rounds: 8, strip: true, maxPlayers: 3,
     icon: `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
       <rect width="100" height="100" fill="#0c1224"/>
       <rect x="6" y="22" width="88" height="56" fill="#16203c" rx="3"/>
@@ -833,12 +839,12 @@ function artHtml(kind){
       </svg></div></div>`;
   }
   if (kind === 'pj'){
-    // 走满全盘：7×5 不规则盘（右上缺一块），走到一半（起/终 + 红障碍 + 紫传送）
+    // 走满全盘：7×5 不规则盘（右上缺一块），走到一半（起/终 + 红障碍 + 一对紫传送 + 已走脚印）
     const AW = 7, AH = 5, CC = 12.2;
     const X0 = (100 - AW * CC) / 2, Y0 = (100 - AH * CC) / 2 + 2;
     const holes = [[4, 0], [5, 0], [6, 0]];
     const walls = [[4, 2], [3, 3]];
-    const tps = [[5, 1], [1, 2]];
+    const tps = [[5, 1, '1'], [1, 2, '1']];
     const lit = [[0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [4, 1]];
     const key = (x, y) => x + ',' + y;
     const holeSet = new Set(holes.map(q => key(q[0], q[1])));
@@ -859,12 +865,12 @@ function artHtml(kind){
       `<rect x="${X0 + x * CC + .2}" y="${Y0 + y * CC + .2}" width="${CC - .4}" height="${CC - .4}" rx=".7" fill="${fill}" stroke="${st}" stroke-width="1.1"/>`
       + `<text x="${X0 + x * CC + CC / 2}" y="${Y0 + y * CC + CC / 2}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="900" font-family="Microsoft YaHei,sans-serif" fill="#ffffff">${t}</text>`;
     const tpTag = (x, y, t) =>
-      `<text x="${X0 + x * CC + CC / 2}" y="${Y0 + y * CC + CC / 2}" text-anchor="middle" dominant-baseline="central" font-size="${CC * 0.5}" font-weight="900" font-family="Microsoft YaHei,sans-serif" fill="#ffffff">${t}</text>`;
+      `<text x="${X0 + x * CC + CC / 2}" y="${Y0 + y * CC + CC / 2}" text-anchor="middle" dominant-baseline="central" font-size="${CC * 0.5}" font-weight="900" font-family="Microsoft YaHei,sans-serif" fill="#ecd9ff">${t}</text>`;
     return `<div class="art"><div class="shot-in">
       <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
         <rect width="100" height="100" fill="#0b1220"/>
         ${cells}
-        ${tpTag(5, 1, '1')}${tpTag(1, 2, '1')}
+        ${tps.map(t => tpTag(t[0], t[1], t[2])).join('')}
         ${mark(0, 3, '起', '#9c730f', '#ffe08a', CC * 0.5)}
         ${mark(5, 4, '终', '#1e6e46', '#8df0a8', CC * 0.5)}
       </svg></div></div>`;
@@ -992,10 +998,12 @@ function slideHtml(g, i){
           <div class="pickbox">
             <div class="picktip">先选人数，再点「开始游戏」</div>
             <div class="cab-picks">
-              <button class="pick" data-num="1">1 人</button>
-              <button class="pick" data-num="2">2 人</button>
-              <button class="pick" data-num="3">3 人</button>
-              <button class="pick on" data-num="4">4 人</button>
+              ${[1, 2, 3, 4].map(k => {
+                const max = g.maxPlayers || 4;
+                const off = k > max;
+                const on = k === Math.min(4, max);
+                return `<button class="pick${off ? ' off' : ''}${on ? ' on' : ''}" data-num="${k}"${off ? ' disabled' : ''}>${k} 人</button>`;
+              }).join('')}
             </div>
             <button class="go-run" data-go="${g.id}">开始游戏</button>
           </div>

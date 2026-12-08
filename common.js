@@ -104,8 +104,8 @@
   setTimeout(function () { MQ.flush(); }, 2500);
   setInterval(function () { if (MQ.count()) MQ.flush(); }, 60000);
   const CLASS_CODE = (new URLSearchParams(location.search).get('c') || '').trim();
-  // 本局几人：1~4，大厅机台按钮传过来的 n
-  const PLAYER_N = Math.max(1, Math.min(4, Number(new URLSearchParams(location.search).get('n')) || 4));
+  // 本局几人：1~4，大厅机台按钮传过来的 n（页面可用 maxPlayers 再压上限）
+  let PLAYER_N = Math.max(1, Math.min(4, Number(new URLSearchParams(location.search).get('n')) || 4));
   const PLAYER_NAMES = ['玩家 1', '玩家 2', '玩家 3', '玩家 4'];
   const TEACHER_NAME = '赵老师';
   const CLASS_LIST = ['三（1）','三（2）','四（1）','四（2）','五（1）','五（2）','六（1）'];
@@ -868,6 +868,12 @@
       listEmpty: '',
       rankNote: '每人只取最快一次',
     }, c);
+
+    // 页面可以限制最多几个人（比如方向键操作的游戏最多 3 人）
+    if (cfg.maxPlayers) {
+      PLAYER_N = Math.min(PLAYER_N, cfg.maxPlayers);
+      Shell.playerCount = PLAYER_N;
+    }
 
     const titleH1 = document.querySelector('.title h1');
     if (titleH1) titleH1.innerHTML = `${cfg.title} <small>${cfg.subtitle}<span id="classTag"></span></small>`;

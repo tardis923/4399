@@ -623,7 +623,7 @@
   Shell.init({
     game: 'panji',
     title: '哈密顿路径',
-    subtitle: '8 关 · 上下左右走遍全盘 · 最多 3 人',
+    subtitle: '8 关 · 上下左右走遍全盘 · 走过的格不能再走 · 最多 3 人',
     rounds: 8,
     metric: 'time',
     maxPlayers: 3,
@@ -691,7 +691,7 @@
       <div class="rank-date">${Shell.dateFull(r.at)}</div>`,
 
     demo: {
-      interval: 330,
+      interval: 460,
       build: el => {
         // 演示盘：5×5，右上角一小片红墙、一对紫格「1」，起在左上、终在右下
         const n = 5, N = n * n;
@@ -729,15 +729,17 @@
         el._man.className = 'pj-man';
         el._man.innerHTML = MAN_SVG;
 
-        /* 演出脚本：① 正确走一遍（含紫格传送、绿格收尾）② 演一次走回走过的格子 */
+        /* 演出脚本：① 正确走一遍（含紫格传送、绿格收尾）② 演一次「走回头路」的反例
+           节奏放慢：讲规矩 / 讲传送 / 收尾的几拍多停几下，让字幕看得完 */
         const frames = [];
         const used = [start];
-        frames.push({ pos: start, used: [start], key: '', cap: '四个方向键 · 让小人一格一格走', tp: false, flash: false });
+        const pushN = (f, n) => { for (let i = 0; i < (n || 1); i++) frames.push(f); };
+        pushN({ pos: start, used: [start], key: '', cap: '四个方向键 · 让小人一格一格走', tp: false, flash: false }, 3);
         const seq = [
-          { to: 1, key: 'right', cap: '走过的格子会亮 · 红格是墙，走不进去' },
-          { to: 2, key: 'right', cap: '' },
-          { to: 3, key: 'right', cap: '踩到紫格了：同号的另一颗在左边中间' },
-          { to: 5, key: '', cap: '传送！立刻跳到同号那格，两格都算走过', tp: true },
+          { to: 1, key: 'right', cap: '走过的格子会亮成青色 · 红格是墙，进不去', hold: 2 },
+          { to: 2, key: 'right', cap: '规矩：走过的格子不能再走 · 不能走回头路', hold: 3 },
+          { to: 3, key: 'right', cap: '踩到紫格了：同号的另一颗在左边中间', hold: 3 },
+          { to: 5, key: '', cap: '传送！立刻跳到同号那格，两格都算走过', tp: true, hold: 3 },
           { to: 10, key: 'down', cap: '传送后接着走，剩格一起扣' },
           { to: 11, key: 'right', cap: '' },
           { to: 12, key: 'right', cap: '' },
@@ -752,20 +754,17 @@
           { to: 21, key: 'right', cap: '' },
           { to: 22, key: 'right', cap: '' },
           { to: 23, key: 'right', cap: '' },
-          { to: 24, key: 'right', cap: '绿格留到最后 · 全盘点亮就过关' }
+          { to: 24, key: 'right', cap: '绿格留到最后 · 全盘点亮就过关', hold: 3 }
         ];
         seq.forEach(s => {
           used.push(s.to);
-          frames.push({ pos: s.to, used: used.slice(), key: s.key, cap: s.cap || '方向键一格一格走 · 红格是墙', tp: !!s.tp, flash: false });
+          pushN({ pos: s.to, used: used.slice(), key: s.key, cap: s.cap || '方向键一格一格走 · 红格是墙', tp: !!s.tp, flash: false }, s.hold || 1);
         });
-        // 收尾多停两拍，让“全盘点亮”看得清
-        const fin = frames[frames.length - 1];
-        frames.push(Object.assign({}, fin), Object.assign({}, fin));
-        const restart = { pos: start, used: [start], key: '', cap: '再演一次走错的：退回走过的格子', tp: false, flash: false };
-        frames.push(Object.assign({}, restart), Object.assign({}, restart));
-        frames.push({ pos: 1, used: [0, 1], key: 'right', cap: '往前走一步', tp: false, flash: false });
-        frames.push({ pos: 2, used: [0, 1, 2], key: 'right', cap: '再走一步', tp: false, flash: false });
-        frames.push({ pos: start, used: [start], key: 'left', cap: '走回走过的格子 → 回起点、本关从头来', tp: false, flash: true });
+        // 反例：走回头路 —— 这是最容易被犯规的一条
+        pushN({ pos: start, used: [start], key: '', cap: '再看反例：走回头路会怎样', tp: false, flash: false }, 3);
+        pushN({ pos: 1, used: [0, 1], key: 'right', cap: '往前走一步', tp: false, flash: false }, 1);
+        pushN({ pos: 2, used: [0, 1, 2], key: 'right', cap: '再往前走一步', tp: false, flash: false }, 1);
+        pushN({ pos: start, used: [start], key: 'left', cap: '不能走回头路 · 走回旧格就整关重来', tp: false, flash: true }, 4);
         el._frames = frames;
       },
       paint: (el, tipEl, step) => {

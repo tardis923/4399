@@ -341,13 +341,14 @@
   }
 
   /* ---------- 名单管理（老师用） ---------- */
-  #rosterBtn{
+  .hdr-right{ margin-left:auto; display:flex; align-items:center; gap:10px; }
+  #fsBtn, #rosterBtn{
     font-family:var(--font); font-size:13px; font-weight:700; letter-spacing:2px;
     padding:9px 18px; border-radius:30px; cursor:pointer; color:#d7e6ff;
     background:rgba(46,230,255,.10); border:1px solid rgba(46,230,255,.42);
-    transition:.18s; margin-left:auto;
+    transition:.18s;
   }
-  #rosterBtn:hover{ color:#fff; border-color:rgba(46,230,255,.6); box-shadow:0 0 18px rgba(46,230,255,.28); }
+  #fsBtn:hover, #rosterBtn:hover{ color:#fff; border-color:rgba(46,230,255,.6); box-shadow:0 0 18px rgba(46,230,255,.28); }
 
   #rosterLayer{
     position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
@@ -617,6 +618,7 @@
 </style>
 
 </style>
+<script src="fullscreen.js"></script>
 </head>
 <body>
 
@@ -627,7 +629,10 @@
     <h1>班级游戏厅</h1>
     <div class="en">ARCADE HALL<br>反应 · 思维 · 记忆</div>
   </div>
-  <button id="rosterBtn">名单管理</button>
+  <div class="hdr-right">
+    <button id="fsBtn" onclick="window.FS && window.FS.toggle()">全屏</button>
+    <button id="rosterBtn">名单管理</button>
+  </div>
 </header>
 
 <div class="hall" id="hall"></div>
@@ -1114,7 +1119,10 @@ document.getElementById('hall').onclick = e => {
   }
   const slideEl = b.closest('.slide');
   const picked = slideEl && slideEl.querySelector('.cab-picks .pick.on');
-  location.href = gameUrl(g, picked ? Number(picked.dataset.num) : 4);
+  const url = gameUrl(g, picked ? Number(picked.dataset.num) : 4);
+  // 已经全屏时走「全屏壳」：游戏装进铺满全屏的 iframe，换游戏不再掉全屏
+  if (window.FS && window.FS.openGame) { window.FS.openGame(url); return; }
+  location.href = url;
 };
 
 

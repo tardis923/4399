@@ -43,8 +43,8 @@
   .st-timer{ order:2; }
   .st-rule{ order:3; }
   .st-rule{
-    font-size:clamp(24px,3.8vh,40px); font-weight:900; letter-spacing:1px;
-    padding:10px 18px; border-radius:14px; white-space:nowrap; max-width:100%;
+    font-size:clamp(22px,3.5vh,36px); font-weight:900; letter-spacing:1px; line-height:1.12;
+    padding:9px 16px; border-radius:14px; white-space:nowrap; max-width:100%;
     color:#9fe8ff; background:#17365399; border:2px solid #3c7fa8; text-shadow:0 2px 10px #0009;
     box-shadow:0 6px 18px #0008;
   }
@@ -119,6 +119,7 @@
   </div>
 </div>
 
+<script src="fullscreen.js"></script>
 <script src="common.js"></script>
 <script>
 (function () {
@@ -144,10 +145,10 @@
     { ms: 45000, rule: 'mix',  conflict: 1.0 }    // 第 3 关：规则每题切换
   ];
   const PLAN_LEN = 90;
-  const RULE_TEXT = { ink: '点【字的颜色】', word: '点【这个颜色名】' };
+  const RULE_TEXT = { ink: '点【字的颜色】', word: '点【字的意思】' };
   const RULE_LABEL = {
     ink: '点【字的颜色】',
-    word: '点【这个颜色名】'
+    word: '点【字的意思】'
   };
 
   let plans = null;      // 三人…四人共用的题目结构表（题型/规则序列一致 → 难度一致）
@@ -297,7 +298,7 @@
     fit: p => {
       const wrap = p.panel.querySelector('.boardwrap');
       const w = wrap.clientWidth, h = wrap.clientHeight;
-      const hudH = Math.round(Math.min(322, Math.max(244, h * 0.31)));
+      const hudH = Math.round(Math.min(340, Math.max(252, h * 0.31 + 8)));
       p.stage.style.height = hudH + 'px';
       const bw = w - 8;
       const avail = h - hudH - 8 - 12;
@@ -347,7 +348,7 @@
       const wordEl = q(p, '.st-word');
       if (wordEl) { wordEl.textContent = '准备'; wordEl.style.color = '#8fa0c8'; }
       const ruleEl = q(p, '.st-rule');
-      if (ruleEl) { ruleEl.textContent = '看清字的颜色'; ruleEl.className = 'st-rule ink'; ruleEl.dataset.rule = ''; }
+      if (ruleEl) { ruleEl.textContent = RULE_LABEL.ink; ruleEl.className = 'st-rule ink'; ruleEl.dataset.rule = ''; }
       p.segs.forEach((d, k) => { d.className = 'seg' + (k === 0 ? ' now' : ''); });
       const opts = p.optEls || [...p.boardEl.querySelectorAll('.st-opt')];
       p.optEls = opts;

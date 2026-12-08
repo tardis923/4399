@@ -44,6 +44,15 @@
     position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
     font-weight:900; color:#9fb4ff; line-height:1;
   }
+  /* 起 / 终 做成左上角小标：小人站上去也不挡字 */
+  .pj-cell .tag.corner{
+    inset:auto; left:2px; top:1px; display:block; z-index:5;
+    font-size:12px; padding:1px 4px; border-radius:5px;
+    background:#00000070; box-shadow:0 0 0 1px #ffffff2e;
+  }
+  .pj-cell.start .tag.corner{ background:#332908; color:#ffe08a; box-shadow:0 0 0 1px #a5842a, 0 2px 6px #0008; }
+  .pj-cell.end .tag.corner{ background:#10382a; color:#8df0a8; box-shadow:0 0 0 1px #2c8562, 0 2px 6px #0008; }
+  .pj-cell.start .pj-man, .pj-cell.end .pj-man{ inset:14% 10% 4% 10%; }
   .pj-cell.out{ background:transparent; border-color:transparent; }
   .pj-cell.wall{ background:#5c1b2b; border-color:#a3324a; }
   .pj-cell.start{ background:#3a2f0d; border-color:#8a6f1d; }
@@ -88,6 +97,7 @@
   }
   .pj-demo-grid .pj-cell{ border-radius:8px; }
   .pj-demo-grid .pj-cell .tag{ font-size:12px; }
+  .pj-demo-grid .pj-cell .tag.corner{ font-size:9px; padding:1px 3px; left:1px; top:1px; }
   .pj-demo-grid .pj-cell.start.used{ background:#4a3c11; border-color:#8a6f1d; }
   .pj-demo-grid .pj-cell.end.used{ background:#12603f; border-color:#43b483; }
   .pj-demo-grid .pj-man{ inset:8%; }
@@ -158,6 +168,7 @@
   </div>
 </div>
 
+<script src="fullscreen.js"></script>
 <script src="common.js"></script>
 <script>
 (function () {
@@ -166,14 +177,14 @@
   // 八关（沿用原来的关卡表）：jag = 挖角多少，tp = 传送门对数
   // 规则跟原来一样：走遍全盘、红格是墙、紫格同号成对传送、绿格留到最后、走回走过的格子本关从头来
   const LEVELS = [
-    { w:6, h:5, jag:2, tp:2, tip:'不规则盘面 · 缺角的地方是空的，别当墙' },
-    { w:5, h:6, jag:2, tp:2, tip:'竖起来的一张盘 · 两对紫色传送格' },
-    { w:7, h:4, jag:2, tp:2, tip:'扁长盘 · 红格是障碍，踩不得' },
-    { w:4, h:7, jag:2, tp:2, tip:'竖长盘 · 从边角入手更好走' },
-    { w:6, h:5, jag:3, tp:2, tip:'缺口更多 · 先看清整张图再走' },
-    { w:5, h:6, jag:3, tp:2, tip:'踩到紫格就跳到同号那格 · 那也算走过' },
-    { w:7, h:5, jag:2, tp:3, tip:'三对传送门 · 落点要提前算好' },
-    { w:5, h:7, jag:2, tp:3, tip:'最终关 · 三对传送，绿格留给最后' }
+    { w:6, h:5, jag:2, tp:2, tip:'缺角的地方是空的 · 别当墙' },
+    { w:5, h:6, jag:2, tp:2, tip:'竖盘 · 两对紫色传送格' },
+    { w:7, h:4, jag:2, tp:2, tip:'扁长盘 · 红格是障碍' },
+    { w:4, h:7, jag:2, tp:2, tip:'竖长盘 · 从边角入手' },
+    { w:6, h:5, jag:3, tp:2, tip:'缺口更多 · 先看清再走' },
+    { w:5, h:6, jag:3, tp:2, tip:'紫格同号传送 · 也算走过' },
+    { w:7, h:5, jag:2, tp:3, tip:'三对传送 · 落点先算好' },
+    { w:5, h:7, jag:2, tp:3, tip:'最终关 · 绿格留给最后' }
   ];
 
   /* ---------------- 出题：不规则盘面 + 走遍全盘的路线 ---------------- */
@@ -412,8 +423,8 @@
         if (c.outSet.has(k)) d.classList.add('out');
         else if (c.wallSet.has(k)) d.classList.add('wall');
         else {
-          if (k === c.start) { d.classList.add('start'); d.innerHTML = '<span class="tag">起</span>'; }
-          if (k === c.end) { d.classList.add('end'); d.innerHTML = '<span class="tag">终</span>'; }
+          if (k === c.start) { d.classList.add('start'); d.innerHTML = '<span class="tag corner">起</span>'; }
+          if (k === c.end) { d.classList.add('end'); d.innerHTML = '<span class="tag corner">终</span>'; }
           if (pid.has(k)) { d.classList.add('portal'); d.innerHTML = '<span class="tag">' + pid.get(k) + '</span>'; }
         }
         p.cellEls[k] = d;
@@ -442,7 +453,6 @@
       const walked = p.used.has(k);
       el.classList.toggle('used', walked && k !== p.pos && k !== c.start && k !== c.end);
       el.classList.toggle('cur', k === p.pos);
-      el.classList.toggle('opt', adj.has(k) && !walked && !c.outSet.has(k) && !c.wallSet.has(k) && k !== c.end);
       el.classList.toggle('back', adj.has(k) && walked && k !== p.pos);
     });
     const cur = p.cellEls[p.pos];
@@ -561,7 +571,10 @@
     const wrap = p.panel.querySelector('.boardwrap');
     if (!wrap) return;
     const w = wrap.clientWidth, h = wrap.clientHeight;
-    const hudH = Math.max(170, Math.min(226, Math.round(h * 0.20)));
+    // 舞台高度按内容实测：小屏（如 1366×768）文案会折行，固定高度会把「选姓名」按钮的边框裁掉
+    p.stage.style.height = 'auto';
+    const needH = p.stage.scrollHeight || 0;
+    const hudH = Math.max(needH, Math.min(226, Math.round(h * 0.20)), 170);
     const availH = h - hudH - 12;
     const W = p.cards ? p.cards.W : 5, Hh = p.cards ? p.cards.H : 5;
 
@@ -690,8 +703,8 @@
           let cls = 'pj-cell', tag = '';
           if (walls.has(k)) cls += ' wall';
           else if (tp.has(k)) { cls += ' portal'; tag = '<span class="tag">1</span>'; }
-          else if (k === start) { cls += ' start'; tag = '<span class="tag">起</span>'; }
-          else if (k === end) { cls += ' end'; tag = '<span class="tag">终</span>'; }
+          else if (k === start) { cls += ' start'; tag = '<span class="tag corner">起</span>'; }
+          else if (k === end) { cls += ' end'; tag = '<span class="tag corner">终</span>'; }
           cellsHtml.push('<div class="' + cls + '">' + tag + '</div>');
         }
         el.innerHTML =
